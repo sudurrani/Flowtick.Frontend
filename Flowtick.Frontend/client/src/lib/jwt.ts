@@ -1,4 +1,5 @@
-import { getToken } from './auth'
+// Reads the claims of a JWT. Pure: it does not know where the token is stored (that is lib/auth.ts).
+// The signature is not checked here; only the server can do that. These values are for display and expiry timing.
 
 // Claim names the .NET backend puts in the access token (see the README, Step 4 > Auth).
 const CLAIM_NAME = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'
@@ -33,8 +34,8 @@ function decodePayload(token: string): Record<string, unknown> | null {
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '')
 
-/** What the stored token says about the signed-in user, or null if there is no usable token. */
-export function readSession(token: string | null = getToken()): SessionUser | null {
+/** What a token says about the signed-in user, or null if it is missing or unreadable. */
+export function readSession(token: string | null): SessionUser | null {
   if (!token) return null
   const claims = decodePayload(token)
   if (!claims) return null
@@ -48,9 +49,7 @@ export function readSession(token: string | null = getToken()): SessionUser | nu
   }
 }
 
-/** True when there is a token that has not expired. A missing `exp` counts as valid; the server decides. */
-export function hasValidSession(): boolean {
-  const session = readSession()
-  if (!session) return false
-  return session.expiresAt === null || session.expiresAt > Date.now()
+/** True when the session has an expiry time and it has passed. A token without `exp` never expires here; the server decides. */
+export function isExpired(session: SessionUser, now = Date.now()): boolean {
+  return session.expiresAt !== null && session.expiresAt <= now
 }

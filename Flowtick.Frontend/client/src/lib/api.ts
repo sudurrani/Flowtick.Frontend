@@ -14,8 +14,9 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// The "Session Expired" prompt is built in the functionality phase (Step 4).
-// Until then, pages can register a handler here.
+// A 401 on a call that carried the token means the session is no longer accepted: the SessionProvider
+// registers a handler here that opens the "Session expired" prompt. A 401 without a token (e.g. a wrong
+// password on the sign-in form) is an ordinary error for the page to show.
 type UnauthorizedHandler = () => void
 let onUnauthorized: UnauthorizedHandler | null = null
 
@@ -26,7 +27,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (axios.isAxiosError(error) && error.response?.status === 401 && error.config?.headers?.Authorization) {
       onUnauthorized?.()
     }
     return Promise.reject(error)

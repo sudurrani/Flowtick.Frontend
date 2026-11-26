@@ -29,17 +29,22 @@ Dev and prod both point at the same gateway (there is no staging).
 | `VITE_APP_ENV`             | `development` or `production`                                            |
 | `VITE_API_BASE_URL`        | API gateway base URL, with trailing slash                                |
 | `VITE_ENABLE_SOCIAL_LOGIN` | `true` shows the Google/Facebook buttons (designed, no backend yet)      |
+| `VITE_REQUIRE_AUTH`        | Development only. `false` (set in `.env.development` for now) lets the sample-data pages open without signing in. Production always requires sign-in |
 
 Personal overrides go in `.env.local` (gitignored). Only `VITE_`-prefixed variables reach the browser, so never put secrets in these files.
+`.env.local` also holds a **test account** for checking the real API from scripts: `FLOWTICK_TEST_EMAIL` and `FLOWTICK_TEST_PASSWORD`
+(no `VITE_` prefix, so they never reach the bundle). Use it only for safe calls (sign in, reads); ask the owner before anything that creates or changes data.
 Values are read in one place, `src/lib/env.ts`, which throws if one is missing.
 
 ---
 
 ## Where we are
 
-**Design pass (Steps 1 to 3) is about 90% done. No page calls the API yet.** Everything runs on sample data.
-Nothing has been visually checked by the assistant (no browser available): the checks used are
-`npm run build`, `npm run lint` and server-side render tests. The owner reviews every page in the browser and sends changes.
+**Design (Steps 1 to 3) is done. Step 4 (real API) is in progress: Phase 0 foundations and Phase 1 sections 1 and 2 (session, Sign in) are built.**
+Sign in calls the real API; every other page still runs on sample data.
+Nothing has been visually checked by the assistant (no browser available): the checks used are `npm run build`, `npm run lint`,
+logic tests run with Node, and calls to the live gateway with the test account. The owner reviews every page in the browser and sends changes.
+Last commit by the owner: `3bbb773` (design complete). Phase 1 sections 1 and 2 are **not committed yet** (owner commits after review).
 
 | Step | What | Status |
 | --- | --- | --- |
@@ -50,8 +55,8 @@ Nothing has been visually checked by the assistant (no browser available): the c
 | 3c | Board `/project/:projectId/board/:boardId` + task side panel | Done. Owner approved the side panel (keep it; improve later, see 3e) |
 | 3d | Backlog `/project/:projectId/backlog` + sprint dialogs | Done (owner feedback applied: themed selects, menus, no inner scrollbars) |
 | 3e | Task detail full page `/task/:taskId` | Done, **waiting for the owner's review** |
-| 3f | Timesheet, Profile, My Tasks, Project Settings, Project Invitation, Forgot/Reset password | **All built.** Open: your review of 3f, then Step 4 |
-| 4 | Functionality: API, auth guards, real data | Pending |
+| 3f | Timesheet, Profile, My Tasks, Project Settings, Project Invitation, Forgot/Reset password | Done (committed in `3bbb773`) |
+| 4 | Functionality: API, auth guards, real data | In progress: Phase 0 done; Phase 1 (Auth) sections 1 (session) and 2 (Sign in) built, section 2 **waiting for review** |
 
 ### What exists, by area
 
@@ -124,9 +129,19 @@ Run `npm run dev` and open **http://localhost:5173/dev/pages**. It lists every s
 
 ## What's next
 
-### 3f. Remaining pages (next)
-Done: everything planned for 3f (Timesheet, Profile, My Tasks, Project Settings, Project Invitation, Forgot/Reset password). Next: review, then Step 4.
-Read the legacy views first, share a plan and wait for approval.
+### Next: Step 4, Phase 1 section 3, the sign-up wizard (plan first)
+1. The owner reviews Phase 1 sections 1 (session) and 2 (Sign in) and commits them.
+2. **Section 3, sign-up wizard** (`pages/auth/signup/*`, each step has a `TODO (Step 4)`): share a plan and wait for approval. Legacy JS is in
+   `wwwroot/js/FunctionalityJS/Auth/SignUp/`. Calls: `POST flowtick/email/verification` (send code), `POST flowtick/email-code/verification`
+   `{ email, code }`, `POST flowtick/auth/register` `{ email, fullName, password }`, `GET flowtick/work/types`, `GET flowtick/work-type/roles/{id}`,
+   `POST flowtick/projects` (legacy `project.js` reads the token from `token.accessToken` in that response). Check each response shape against the live
+   gateway first, but **registering creates a real account and sends real email: ask the owner** for a throwaway address or permission before calling these.
+3. Then section 4 (Forgot/Reset password), 5 (Invitation), 6 (wrap-up: remove `?state=` previews, README, `/dev/pages`), each reviewed separately.
+4. After Phase 1: Phase 2 (shell and projects: real user in the header and user menu, `projects/me` in the sidebar), then 3 Work core, 4 Timesheet,
+   5 Cross-project views, 6 Cleanup.
+
+### 3f (built)
+Timesheet, Profile, My Tasks, Project Settings, Project Invitation, Forgot/Reset password: all built as design and committed by the owner in `3bbb773` ("Design Implementation Completed").
 
 ### 3e review notes (built, awaiting the owner's review)
 Built from `Views/Task/Detail.cshtml` and `task-detail.js`. Differences from legacy, on purpose: three priority levels (as everywhere in the new app) instead of five;
@@ -134,9 +149,8 @@ the "All" activity tab is a merged feed (legacy left it empty); Labels and Linke
 sub-task pages are editable for title, description, status, priority and assignee (reviewer and reporter come from the parent); a sub-task cannot be created from the Backlog row (it needs a parent).
 Still to improve later: watchers and @mentions, estimates and due date, labels, linked items, previous/next task arrows, a loading skeleton, per-route page titles.
 
-### After 3f
-1. **One modal polish pass** for all modals (Add member, Add board, Create project, Delete project, Create task, sprint dialogs) so they share one look.
-2. Step 4.
+### Later (not scheduled)
+- **One modal polish pass** for all modals (Add member, Add board, Create project, Delete project, Create task, sprint dialogs) so they share one look.
 
 ---
 
@@ -170,15 +184,47 @@ a white no-tagline logo for the dark footer, and a real endpoint or mailbox for 
 
 ## Step 4 checklist (functionality)
 
-**Step 4 progress.** Phase 0 (foundations) is built: TanStack Query (`lib/queryClient.ts`, provider in `App.tsx`), typed request helpers that unwrap the gateway's `{ data }` envelope (`api/http.ts`), error parsing that mirrors the legacy rules (`lib/apiError.ts`: 404 and 409 give one message, other failures give field errors), JWT claims (`lib/jwt.ts`), an app-wide `useToast()` (success and error) and `LoadingPanel`, `ErrorPanel`, `EmptyPanel` (`components/ui/StatePanel.tsx`). Still open in Phase 0: checking each endpoint's real response shape against the gateway (needs a test account). Order after that: 1 Auth, 2 Shell and projects, 3 Work core, 4 Timesheet, 5 Cross-project views, 6 Cleanup. Each phase is reviewed before the next starts.
+**Step 4 progress.** Phase 0 (foundations) is built: TanStack Query (`lib/queryClient.ts`, provider in `App.tsx`), typed request helpers that unwrap the gateway's `{ data }` envelope (`api/http.ts`), error parsing that mirrors the legacy rules (`lib/apiError.ts`: 404 and 409 give one message, other failures give field errors), JWT claims (`lib/jwt.ts`), an app-wide `useToast()` (success and error) and `LoadingPanel`, `ErrorPanel`, `EmptyPanel` (`components/ui/StatePanel.tsx`). Real response shapes are checked against the live gateway endpoint by endpoint, as each one is wired (the gateway was down with "500.30 app failed to start" on the morning of 2026-11-26 and back up that afternoon; if it is down again, build from the legacy code and mark the work untested). How to check: a Node script that loads the app's own modules through Vite (`createServer({ server: { middlewareMode: true }, appType: 'custom' })` + `ssrLoadModule('/src/api/auth.ts')`) and calls the gateway with the test account from `.env.local`; never print tokens. Order after that: 1 Auth, 2 Shell and projects, 3 Work core, 4 Timesheet, 5 Cross-project views, 6 Cleanup. Each phase is reviewed before the next starts.
+
+**Rule: no backend changes.** Everything must work with the gateway exactly as it is (JWT in the login response body, sent as `Authorization: Bearer`, no refresh endpoint, no cookies).
+
+**Phase 1 (Auth), built one section at a time:** 1 Session plumbing (built), 2 Sign in (**built, waiting for review**), 3 Sign-up wizard, 4 Forgot/Reset password, 5 Invitation, 6 Wrap-up.
 
 - **Remove the sample data** and wire real calls. Files to delete: `src/lib/mockShell.ts`, `src/pages/dashboard/dashboardData.ts`, `src/pages/board/boardData.ts`.
 - **Dev pages index.** `/dev/pages` is routed only when `import.meta.env.DEV`. Confirm it is absent from the production build, and remove the `?state=` preview variants it links to (invitation and reset password).
   Every `TODO (Step 4)` comment marks a call site. Search for it.
-- **Auth.** Login/register/verify calls (`TODO (Step 4)` in the auth pages), route guards (`/auth` public, everything else needs a session,
-  redirect logged-in users away from login, `?redirect=` after expiry), the "Session expired" prompt via `setUnauthorizedHandler` in `src/lib/api.ts`,
-  sign out must also clear cached data. The token is stored in `localStorage.accessToken` (same key as the legacy app). User name and id come from the JWT claims
-  (`.../identity/claims/name` and `.../nameidentifier`) or `GET flowtick/user/profile`.
+- **Auth: how the session works (Phase 1, section 1).**
+  - **Token storage** (`lib/auth.ts`, the only code that touches the token). The app reads the token from memory; storage is a copy for reloads.
+    "Remember me" ticked: `localStorage`; not ticked: `sessionStorage` (gone when the browser closes). Never both. Key `flowtick.session`
+    (the legacy `accessToken` key is removed if found). Expired or unreadable stored tokens are dropped at start-up.
+    Why browser storage: an httpOnly cookie would be safer but needs backend changes, which are ruled out. The defence is keeping foreign
+    scripts off the page: all rich text goes through `lib/richText.ts` (`RichHtml` is the only `dangerouslySetInnerHTML`), no third-party
+    scripts, and a strict Content-Security-Policy added to production builds by `vite.config.ts`.
+  - **Tabs** share the session over a `BroadcastChannel` (`flowtick.auth`): a new tab asks the open tabs for it (waits up to 250 ms), and
+    signing in or out in one tab updates all of them.
+  - **Session state** for React: `SessionProvider` (in `App.tsx`) and `useSession()` give `ready`, `user` (id, name, email from the JWT claims),
+    `expired` and the prompt state. It empties the TanStack Query cache when the session ends or a different person signs in.
+  - **Expiry and 401.** There is no refresh endpoint, so a session lasts until the token's `exp`. A timer (re-checked when the tab becomes visible)
+    or a 401 on a call that sent the token opens the **Session expired** prompt (`components/shell/SessionExpiredModal.tsx`, in the app shell).
+    "Sign in again" goes to `/auth/login?redirect=<page>` and keeps the person's saved filters; "Not now" keeps the page open.
+    A 401 on a call without a token (e.g. a wrong password) is a normal error for the page.
+  - **Sign out** (`hooks/useSignOut.ts`, used by the user menu) clears the token in every tab and the person's saved `flowtick.*` filters
+    (layout preferences such as the collapsed sidebar stay). If a different person signs in on the same browser, the previous person's filters are cleared.
+  - **Route guards** (`routes/guards.tsx`): `RequireAuth` wraps the app shell (signed out: to Sign in with `?redirect=`); `RedirectIfSignedIn`
+    wraps the login page. `lib/redirect.ts` only follows `?redirect=` to pages inside the app (never another site or the auth pages).
+  - **Development switch:** `VITE_REQUIRE_AUTH=false` in `.env.development` lets the pages still on sample data open without a session.
+    Production builds always require sign-in. `/dev/pages` has **Session tools**: fake tokens (Remember me, this session, expires in 20 s), sign out,
+    and "Force on in this tab" to try the guards. Remove `VITE_REQUIRE_AUTH=false` once the pages are wired.
+  - **Sign in (Phase 1, section 2).** `api/auth.ts` `login()` posts `{ email, password, remember }` to `flowtick/auth/login`. Live response (checked 2026-11-26):
+    `{ name, access_token, expires_in, refresh_token, refresh_expires_in, token_type: "Bearer", is_admin }`, not wrapped in `{ data }`. The JWT lasts
+    **4 hours** with or without `remember`; "Remember me" only decides whether it survives closing the browser. Errors: **401** `{ error }` for a wrong
+    password ("Invalid email or password") and for an unknown email ("Email not found"). The page shows one message, "Incorrect email or password.",
+    for both, so it does not reveal which addresses have accounts, and puts the cursor back in the password field. **422** `{ errors: { Email: ... } }`
+    is shown under the field. Network and 5xx errors show a banner. On success it goes to `?redirect=` (checked by `safeRedirect`) or Home.
+    Gateway CORS allows any origin. `refresh_token` is ignored and never stored: no refresh endpoint is known (the legacy app never used it).
+    If the gateway already has one, it could renew sessions without any backend change; ask the backend owner.
+  - **Still to do in Phase 1:** register/verify (3), forgot/reset (4), invitation (5); see `TODO (Step 4)` in the auth pages.
+    User name and id come from the JWT claims (`.../identity/claims/name` and `.../nameidentifier`) or `GET flowtick/user/profile`.
 - **API gateway:** `https://flowtick-gateway.runasp.net/api/` (axios client in `src/lib/api.ts`, Bearer token added automatically).
   Endpoints seen in the legacy code so far:
   `auth/login`, `auth/register`, `email/verification`, `email-code/verification`, `work/types`, `work-type/roles/{id}`,
@@ -199,20 +245,24 @@ a white no-tagline logo for the dark footer, and a real endpoint or mailbox for 
 
 ```
 src/
+  api/               http.ts (get/post/put/patch/delete helpers that unwrap { data }), auth.ts (login); one file per area as Step 4 goes on
   assets/logo/       flowtick.svg (full), flowtick-round.svg, white logo, logo.png
   components/
-    auth/            OtpInput, PasswordField, StepProgress, SocialButtons, split/center layouts
+    auth/            OtpInput, PasswordField, StepProgress, SocialButtons, split/center layouts,
+                     SessionProvider + sessionContext (useSession: user, expiry, Session expired prompt state)
     modals/          global modals + ModalHost (mounted only while open), ModalHeader, roleMeta
     shell/           Sidebar, Header, UserMenu, NotificationsMenu, ProjectMenu, Tip, ShellProvider/shellContext, usePageContext,
                      ProjectDataProvider/projectDataContext (shared tasks and sprints store)
     task/            ActivityFeed (side panel + task page), RichEditor (TipTap) / LazyRichEditor / RichHtml, CSS
     ui/              SHARED KIT: Card, Pill/Count, ProjectKey, InertLink, Avatar/AvatarStack/ProjectTile, SegTabs,
                      FilterDropdown, PersonPicker, SearchSelect, AnchoredMenu, AppToast, ui.css (also .ui-table, .ui-progress, .ui-select)
-  hooks/             useIsMobile, useScrollEffects
-  layouts/           AppLayout (+ app-shell.css), AuthLayout, PublicLayout
-  lib/               env, api (axios), auth (token), chartSetup, format (cx, getInitials), projects (board helpers), richText (sanitizer), time, mockShell
-  pages/             landing, auth, dashboard, board, backlog, task, timesheet, user, NotFoundPage
-  routes/            router.tsx, paths.ts (route builders)
+  hooks/             useIsMobile, useScrollEffects, useSignOut
+  layouts/           AppLayout (+ app-shell.css, mounts SessionExpiredModal), AuthLayout, PublicLayout
+  lib/               env (+ feature switches), api (axios, Bearer, 401 hook), auth (token store: memory + storage + tab sync), jwt (claims),
+                     redirect (safe ?redirect=), apiError, queryClient, chartSetup, format (cx, getInitials), projects (board helpers),
+                     richText (sanitizer), time, mockShell
+  pages/             landing, auth, dashboard, board, backlog, task, timesheet, user, dev (pages index + Session tools), NotFoundPage
+  routes/            router.tsx, paths.ts (route builders), guards.tsx (RequireAuth, RedirectIfSignedIn)
   styles/            tokens.css (colours, scrollbar), global.css (Bootstrap mapping, focus, tooltip, selection, reduced motion)
   types/             project, user, board, signup
 ```
@@ -245,6 +295,10 @@ src/
 - **The Board fills the content area with `position: absolute; inset: 0`** so the columns, not the page, scroll. Column scrollbars are 3px wide (Chrome/Edge); the rest of the app uses the global thin teal scrollbar.
 - **Cards inside a draggable area:** menus and the assignee picker stop pointer events from bubbling so they do not start a drag; a drop ends with a click, which the board ignores for 250 ms.
 - **Reduced motion** is handled globally (`global.css`), and charts check the setting themselves.
+- **`lib/jwt.ts` must not import `lib/auth.ts`** (auth imports jwt; a cycle breaks start-up). jwt is a pure decoder: pass it the token.
+- **Never read or write the token outside `lib/auth.ts`.** Pages use `useSession()`; API calls get the header from `lib/api.ts`.
+- **Editing through the shell:** `node -e '...'` breaks on apostrophes, and backslashes inside heredocs or `-e` strings can be dropped
+  (this silently broke a regex and a test input). Use the Edit tool, or put the script in a file and run it.
 - A hard refresh (Ctrl+Shift+R) is often needed to see CSS changes; restart `npm run dev` if the owner reports "nothing changed".
 
 ## Working agreement
@@ -254,3 +308,7 @@ src/
 3. **Do not drop legacy UI silently.** If something is removed or changed (the owner liked the legacy user menu), say so and ask first.
 4. **Explain visual judgment calls** in the summary so they are easy to revert.
 5. Verify with `npm run build`, `npm run lint` and a server-side render check, then say plainly that nothing was seen in a browser.
+6. **No backend changes.** The client must work with the gateway exactly as it is. If something truly needs the backend, say so and offer a
+   frontend-only option or drop the feature.
+7. **Step 4 goes in small sections.** Plan the section, build it, verify against the live gateway, update this README, then stop for review.
+   The owner commits between sections.

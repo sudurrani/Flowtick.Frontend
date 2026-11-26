@@ -17,3 +17,18 @@
 .pi-status.is-done { background: #dcfce7; color: #166534; }
 .pi-status.is-design { background: var(--ft-primary-50); color: var(--ft-primary-600); }
 .pi-status.is-soon { background: #f1f5f9; color: #475569; }
+
+/* Session tools (development only) */
+.pi-session .pi-note { margin: 0 0 10px; }
+.pi-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 12px; }
+.pi-facts dt { color: var(--ft-muted); font-weight: 600; }
+.pi-facts dd { margin: 0; }
+.pi-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pi-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--ft-primary); border-radius: 6px; background: var(--ft-primary); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.pi-btn:hover { filter: brightness(1.08); color: #fff; }
+.pi-btn.is-quiet { border-color: var(--ft-line); background: #fff; color: var(--ft-ink); }
+.pi-btn.is-quiet:hover { background: #f8fafc; color: var(--ft-ink); filter: none; }
+.pi-btn.is-link { height: auto; padding: 0; border: 0; background: none; color: var(--ft-primary); }
+.pi-btn.is-link:hover { color: var(--ft-primary); text-decoration: underline; filter: none; }
+.pi-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.pi-btn:focus-visible { outline: 2px solid var(--ft-primary); outline-offset: 2px; }

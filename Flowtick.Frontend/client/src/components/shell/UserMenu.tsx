@@ -1,6 +1,6 @@
 import { Dropdown } from 'react-bootstrap'
-import { Link, useNavigate } from 'react-router-dom'
-import { clearToken } from '../../lib/auth'
+import { Link } from 'react-router-dom'
+import { useSignOut } from '../../hooks/useSignOut'
 import { mockUserStats } from '../../lib/mockShell'
 import { paths } from '../../routes/paths'
 import { Avatar } from '../ui/Avatar'
@@ -16,17 +16,11 @@ interface UserMenuProps {
 
 export function UserMenu({ variant, compact = false, onNavigate }: UserMenuProps) {
   const { user } = useShell()
-  const navigate = useNavigate()
+  const signOut = useSignOut()
   const isCard = variant === 'card'
 
   // TODO (Step 4): real counts from the API.
   const stats = mockUserStats
-
-  function signOut() {
-    // TODO (Step 4): also reset any cached user/project data.
-    clearToken()
-    navigate(paths.login)
-  }
 
   return (
     // No `align` prop: react-bootstrap only uses its positioning engine (popper) when `align`
@@ -93,7 +87,7 @@ export function UserMenu({ variant, compact = false, onNavigate }: UserMenuProps
             <span className="ft-soon">Soon</span>
           </Dropdown.Item>
           <Dropdown.Divider />
-          <Dropdown.Item as="button" type="button" className="ft-user__signout" onClick={signOut}>
+          <Dropdown.Item as="button" type="button" className="ft-user__signout" onClick={() => signOut()}>
             <i className="bi bi-box-arrow-right" aria-hidden="true" /> Sign out
           </Dropdown.Item>
         </div>

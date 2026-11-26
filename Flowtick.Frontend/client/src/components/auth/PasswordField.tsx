@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { Form } from 'react-bootstrap'
 
 interface PasswordFieldProps {
@@ -9,21 +9,26 @@ interface PasswordFieldProps {
   placeholder?: string
   autoComplete?: string
   error?: string
+  disabled?: boolean
+  inputRef?: Ref<HTMLInputElement>
 }
 
-export function PasswordField({ id, label, value, onChange, placeholder, autoComplete, error }: PasswordFieldProps) {
+export function PasswordField({ id, label, value, onChange, placeholder, autoComplete, error, disabled, inputRef }: PasswordFieldProps) {
   const [show, setShow] = useState(false)
   return (
     <div className="auth-field">
       <label htmlFor={id}>{label}</label>
       <div className="auth-pw">
         <Form.Control
+          ref={inputRef}
           id={id}
           type={show ? 'text' : 'password'}
           value={value}
           placeholder={placeholder}
           autoComplete={autoComplete}
           isInvalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         />
         <button
@@ -35,7 +40,11 @@ export function PasswordField({ id, label, value, onChange, placeholder, autoCom
           <i className={`bi bi-${show ? 'eye-slash' : 'eye'}`} />
         </button>
       </div>
-      {error && <div className="invalid-feedback d-block">{error}</div>}
+      {error && (
+        <div id={`${id}-error`} className="invalid-feedback d-block">
+          {error}
+        </div>
+      )}
     </div>
   )
 }

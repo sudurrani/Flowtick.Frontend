@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { PublicLayout } from '../layouts/PublicLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AppLayout } from '../layouts/AppLayout'
+import { RedirectIfSignedIn, RequireAuth } from './guards'
 import LandingPage from '../pages/landing/LandingPage'
 import LoginPage from '../pages/auth/LoginPage'
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
@@ -25,7 +26,6 @@ import PagesIndexPage from '../pages/dev/PagesIndexPage'
 import NotFoundPage from '../pages/NotFoundPage'
 
 // Plain route params replace the old AES-encrypted ids (redirectToAction).
-// Authenticated routes get a guard in Step 4.
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
@@ -37,7 +37,14 @@ export const router = createBrowserRouter([
     path: '/auth',
     element: <AuthLayout />,
     children: [
-      { path: 'login', element: <LoginPage /> },
+      {
+        path: 'login',
+        element: (
+          <RedirectIfSignedIn>
+            <LoginPage />
+          </RedirectIfSignedIn>
+        ),
+      },
       {
         path: 'signup',
         element: <SignUpFlow />,
@@ -55,16 +62,22 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    element: <AppLayout />,
+    // Everything in the app shell needs a session (routes/guards.tsx).
+    element: <RequireAuth />,
     children: [
-      { path: '/dashboard', element: <DashboardPage /> },
-      { path: '/project/:projectId/backlog', element: <BacklogPage /> },
-      { path: '/project/:projectId/board/:boardId', element: <BoardPage /> },
-      { path: '/project/:projectId/settings', element: <ProjectSettingsPage /> },
-      { path: '/task/:taskId', element: <TaskDetailPage /> },
-      { path: '/my-tasks', element: <MyTasksPage /> },
-      { path: '/timesheet', element: <TimesheetPage /> },
-      { path: '/profile', element: <ProfilePage /> },
+      {
+        element: <AppLayout />,
+        children: [
+          { path: '/dashboard', element: <DashboardPage /> },
+          { path: '/project/:projectId/backlog', element: <BacklogPage /> },
+          { path: '/project/:projectId/board/:boardId', element: <BoardPage /> },
+          { path: '/project/:projectId/settings', element: <ProjectSettingsPage /> },
+          { path: '/task/:taskId', element: <TaskDetailPage /> },
+          { path: '/my-tasks', element: <MyTasksPage /> },
+          { path: '/timesheet', element: <TimesheetPage /> },
+          { path: '/profile', element: <ProfilePage /> },
+        ],
+      },
     ],
   },
   // Developer index of every screen. Development builds only, never shipped.

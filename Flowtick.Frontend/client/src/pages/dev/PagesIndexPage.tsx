@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { paths } from '../../routes/paths'
+import { SessionTools } from './SessionTools'
 import './pages-index.css'
 
 type Status = 'done' | 'design' | 'soon'
@@ -29,7 +30,7 @@ const groups: Group[] = [
     title: 'Public',
     entries: [
       { name: 'Landing', route: '/', to: '/', legacy: 'App/See', status: 'done' },
-      { name: 'Sign in', route: '/auth/login', to: paths.login, legacy: 'Auth/Login', status: 'design', note: 'No sign-in yet (Step 4)' },
+      { name: 'Sign in', route: '/auth/login', to: paths.login, legacy: 'Auth/Login', status: 'done', note: 'Real sign-in (Phase 1, section 2). Signed in, it forwards to ?redirect= or Home' },
       { name: 'Sign up: email', route: '/auth/signup', to: '/auth/signup', legacy: 'Auth/SignUp', status: 'design', note: 'Five steps: email, verify, account, work type, project' },
       { name: 'Forgot password', route: '/auth/forgot-password', to: paths.forgotPassword, legacy: 'Forgot/Password', status: 'design' },
       { name: 'Reset password', route: '/auth/reset-password?email=&code=', to: `${paths.resetPassword}?email=shahid.ullah@example.com&code=abc123`, legacy: 'Password/Reset', status: 'design' },
@@ -74,6 +75,8 @@ export default function PagesIndexPage() {
           Every screen in the new app, for development only. <strong>Design only</strong> means it runs on sample data until Step 4. The README has the same table with the legacy routes.
         </p>
       </header>
+
+      <SessionTools />
 
       {groups.map((g) => (
         <section key={g.title} className="pi-group" aria-label={g.title}>

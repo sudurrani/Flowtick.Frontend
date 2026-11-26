@@ -4,6 +4,7 @@ import { ModalHost } from '../components/modals/ModalHost'
 import { Header } from '../components/shell/Header'
 import { ProjectDataProvider } from '../components/shell/ProjectDataProvider'
 import { ShellProvider } from '../components/shell/ShellProvider'
+import { SessionExpiredModal } from '../components/shell/SessionExpiredModal'
 import { Sidebar } from '../components/shell/Sidebar'
 import { useShell } from '../components/shell/shellContext'
 import { useIsMobile } from '../hooks/useIsMobile'
@@ -11,7 +12,7 @@ import { cx } from '../lib/format'
 import './app-shell.css'
 
 // Authenticated shell (sidebar + header + global modals), replacing Views/Shared/_FlowtickLayout.cshtml.
-// Route guards arrive in Step 4.
+// Pages inside it need a session: see RequireAuth in routes/guards.tsx.
 function AppFrame() {
   const { collapsed, mobileOpen, setMobileOpen } = useShell()
   const isMobile = useIsMobile()
@@ -47,6 +48,7 @@ function AppFrame() {
       </div>
 
       <ModalHost />
+      <SessionExpiredModal />
     </div>
   )
 }

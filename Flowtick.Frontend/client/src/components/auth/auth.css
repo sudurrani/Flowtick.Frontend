@@ -139,3 +139,11 @@
 .auth-template .ic { flex: none; width: 42px; height: 42px; border-radius: 10px; background: #fff; color: var(--ft-primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem }
 .auth-template b { display: block } .auth-template small { color: var(--ft-muted) }
 .auth-template .check { margin-left: auto; color: var(--ft-primary); font-size: 1.2rem }
+
+/* ── Form-level messages (sign-in failed, sign in to continue) ──────────── */
+.auth-alert { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 20px; padding: 10px 12px; border: 1px solid; border-radius: 10px; font-size: .875rem; line-height: 1.45 }
+.auth-alert i { flex: none; margin-top: 1px }
+.auth-alert.is-error { background: #fef2f2; border-color: #fecaca; color: #991b1b }
+.auth-alert.is-info { background: var(--ft-primary-50); border-color: #99f6e4; color: var(--ft-primary-700) }
+.auth-alert:focus { outline: none }
+.auth-alert:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
