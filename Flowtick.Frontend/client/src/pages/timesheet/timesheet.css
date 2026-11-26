@@ -1,0 +1,76 @@
+/* Timesheet (Timesheet/List). Compact type scale (10-13px); colours come from tokens.css.
+   Everything is scoped under .ts or prefixed ts-. Tables use the shared .ui-table. */
+.ts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.45;
+  color: var(--ft-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ts h1 { margin: 0; text-wrap: initial; }
+
+/* ---------- page bar ---------- */
+.ts-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.ts-bar__title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.ts-bar__heading { font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; }
+.ts-bar__scope { font-size: 0.71875rem; color: var(--ft-muted); }
+.ts-bar__actions { display: flex; align-items: center; gap: 8px; }
+.ts-bar__discard { padding: 0 4px; border: 0; background: none; color: var(--ft-primary); font-size: 0.71875rem; font-weight: 500; }
+.ts-bar__discard:hover { text-decoration: underline; }
+.ts-bar__save { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; font-size: 0.75rem; font-weight: 500; }
+.ts-bar__badge { min-width: 16px; padding: 0 4px; border-radius: 8px; background: #fff; color: var(--ft-primary-600); font-size: 0.625rem; font-weight: 700; line-height: 16px; text-align: center; }
+
+/* ---------- table ---------- */
+.ts-hint { display: inline-flex; align-items: center; gap: 6px; color: var(--ft-muted); font-size: 0.6875rem; }
+.ts-hint i { color: var(--ft-primary); }
+/* overflow-y must be set next to overflow-x, or the wrapper scrolls vertically too (see README) */
+.ts-wrap { max-height: calc(100vh - 230px); overflow-x: auto; overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
+.ts-table th { position: sticky; top: 0; z-index: 1; background: #fff; padding-top: 2px; }
+.ts-table td { font-size: 0.75rem; }
+.ts-num { text-align: right !important; }
+.ts-person { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.ts-date { white-space: nowrap; color: var(--ft-ink-2); }
+.ts-today { margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: var(--ft-primary-50); color: var(--ft-primary-600); font-size: 0.625rem; font-weight: 600; }
+.ts-mono { font-family: var(--ft-mono); font-size: 0.6875rem; color: var(--ft-ink-2); }
+.ts-dash { color: #94a3b8; }
+.ts-table tr.is-changed td { background: #fffbeb; }
+
+.ts-input {
+  width: 92px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--ft-line);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ft-ink);
+  font-family: var(--ft-mono);
+  font-size: 0.6875rem;
+}
+.ts-input::placeholder { color: #94a3b8; }
+.ts-input:hover { border-color: var(--ft-primary-100); }
+.ts-input:focus { outline: none; border-color: var(--ft-primary); box-shadow: 0 0 0 2px var(--ft-primary-100); }
+.ts-input.is-invalid { border-color: #dc2626; background: #fef2f2; }
+.ts-input.is-invalid:focus { box-shadow: 0 0 0 2px #fecaca; }
+
+/* hours, short and extra: colour only for meaning (red = a problem, green = extra time) */
+.ts-hours { font-weight: 600; color: var(--ft-ink); }
+.ts-hours.is-absent { color: #dc2626; font-weight: 700; }
+.ts-hours.is-off { color: var(--ft-muted); font-weight: 500; }
+.ts-short { color: #dc2626; }
+.ts-extra { color: #15803d; }
+
+.ts-empty { padding: 24px 8px !important; text-align: center; color: var(--ft-muted); }
+.ts-error { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: #b91c1c; font-size: 0.71875rem; }
+
+/* ---------- range tabs, day headers, totals ---------- */
+.ts-bar__title { flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ts-note { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--ft-muted); font-size: 0.71875rem; }
+.ts-note i { color: var(--ft-primary); }
+/* day header rows: .ui-table th is small uppercase muted, so reset it here */
+.ts-table tr.ts-day th { position: static; padding: 8px 8px 6px; border-bottom: 1px solid var(--ft-line); background: var(--ft-bg-soft); color: var(--ft-ink); font-size: 0.71875rem; letter-spacing: 0; text-transform: none; text-align: left; }
+.ts-day__date { font-weight: 600; }
+.ts-day__count { margin-left: 10px; color: var(--ft-muted); font-weight: 400; }
+.ts-table tfoot td { padding: 8px; border-top: 2px solid var(--ft-line); font-weight: 700; }

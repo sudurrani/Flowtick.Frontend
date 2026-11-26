@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flowtick – Project &amp; Task Management for Modern Teams | A product of BK-InfoTech</title>
+    <meta name="description" content="Flowtick, a product of BK-InfoTech, brings Kanban and Scrum boards, backlogs, sprints, timesheets and team collaboration into one simple workspace." />
+    <link rel="icon" href="../wwwroot/img/Logo/flowtick-round.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <meta name="theme-color" content="#0f766e" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --primary: #0f766e;      /* teal-700: 5.5:1 on white (AA) */
+            --primary-600: #115e59;
+            --primary-700: #134e4a;
+            --primary-50: #f0fdfa;
+            --primary-100: #ccfbf1;
+            --accent: #0891b2;       /* cyan-600: gradient accent, pairs with teal */
+            --ink: #0f172a;
+            --ink-2: #1e293b;
+            --muted: #526074;        /* 6.3:1 on white */
+            --line: #e2e8f0;
+            --bg-soft: #f8fafc;
+            --radius: 16px;
+            --radius-sm: 10px;
+            --shadow-sm: 0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.05);
+            --shadow-md: 0 8px 24px rgba(15,23,42,.08);
+            --shadow-lg: 0 30px 70px -20px rgba(13,148,136,.35), 0 12px 28px -12px rgba(15,23,42,.18);
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+        }
+        html { scroll-behavior: smooth; scroll-padding-top: 84px }
+        body { font-family: var(--font); font-size: 1rem; line-height: 1.6; color: var(--ink); background: #fff; overflow-x: hidden; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11' 1, 'calt' 1; text-rendering: optimizeLegibility }
+        h1, h2, h3, h4, h5, h6 { font-weight: 700; text-wrap: balance }
+        p { text-wrap: pretty }
+        a { text-decoration: none }
+        :focus-visible { outline: 3px solid rgba(13,148,136,.45); outline-offset: 2px; border-radius: 6px }
+        .skip-link { position: absolute; left: -999px; top: 8px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 2000 }
+        .skip-link:focus { left: 8px }
+
+        /* ─── Buttons ─── */
+        .btn-ft { font-weight: 600; font-size: .92rem; border-radius: 10px; padding: .6rem 1.3rem; border: 1px solid transparent; transition: all .18s ease; display: inline-flex; align-items: center; justify-content: center; gap: 8px }
+        .btn-ft-primary { background: var(--primary); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.2) inset, 0 6px 16px -6px rgba(13,148,136,.7) }
+        .btn-ft-primary:hover { background: var(--primary-600); color: #fff; transform: translateY(-1px) }
+        .btn-ft-ghost { background: #fff; color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm) }
+        .btn-ft-ghost:hover { border-color: var(--primary); color: var(--primary-600) }
+        .btn-ft-lg { padding: .85rem 1.7rem; font-size: 1rem; border-radius: 12px }
+        .btn-ft-white { background: #fff; color: var(--primary-700) }
+        .btn-ft-white:hover { background: var(--primary-50); color: var(--primary-700); transform: translateY(-1px) }
+        .btn-ft-outline-white { color: #fff; border-color: rgba(255,255,255,.55) }
+        .btn-ft-outline-white:hover { background: rgba(255,255,255,.14); color: #fff; border-color: #fff }
+
+        /* ─── Announcement bar ─── */
+        .announce { background: var(--ink); color: #cbd5e1; font-size: .82rem; text-align: center; padding: 8px 16px }
+        .announce a { color: #5eead4; font-weight: 600 }
+        .announce a:hover { color: #99f6e4 }
+
+        /* ─── Navbar ─── */
+        .navbar { position: sticky; top: 0; z-index: 1000; background: rgba(255,255,255,.82); backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); border-bottom: 1px solid transparent; padding: 12px 0; transition: border-color .2s, box-shadow .2s }
+        .navbar.scrolled { border-bottom-color: var(--line); box-shadow: 0 6px 20px -12px rgba(15,23,42,.18) }
+        .nav-link { font-weight: 500; font-size: .92rem; color: var(--ink-2) !important; padding: .45rem .9rem !important; border-radius: 8px; transition: color .15s, background .15s }
+        .nav-link:hover, .nav-link.active { color: var(--primary-600) !important; background: var(--primary-50) }
+
+        /* ─── Hero ─── */
+        .hero { position: relative; padding: 84px 0 96px; background:
+            radial-gradient(900px 420px at 85% -10%, rgba(8,145,178,.16), transparent 60%),
+            radial-gradient(700px 400px at 0% 0%, rgba(13,148,136,.14), transparent 60%),
+            linear-gradient(180deg, #f4fdfb 0%, #fff 100%); overflow: hidden }
+        .hero::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(13,148,136,.16) 1px, transparent 1px); background-size: 26px 26px; mask-image: linear-gradient(180deg, #000 0%, transparent 75%); -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 75%); pointer-events: none }
+        .hero .container { position: relative; z-index: 1 }
+        .eyebrow { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px 5px 6px; font-size: .8rem; font-weight: 600; color: var(--ink-2); box-shadow: var(--shadow-sm) }
+        .eyebrow .pill { background: var(--primary); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: .7rem; letter-spacing: .4px; text-transform: uppercase }
+        .hero h1 { font-size: clamp(2.5rem, 5vw, 3.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; margin: 1.2rem 0 1rem }
+        .grad-text { background: linear-gradient(90deg, #0f766e, #0891b2); -webkit-background-clip: text; background-clip: text; color: transparent }
+        .hero .lead { color: var(--muted); font-size: 1.1875rem; line-height: 1.65; max-width: 540px }
+        .hero-note { font-size: .82rem; color: var(--muted); margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 18px }
+        .hero-note i { color: var(--primary); margin-right: 4px }
+
+        /* App mockup */
+        .mock-wrap { position: relative }
+        .mock-wrap::before { content: ''; position: absolute; inset: 8% -4% -6% 6%; background: linear-gradient(135deg, rgba(13,148,136,.25), rgba(8,145,178,.25)); filter: blur(50px); border-radius: 40px; z-index: 0 }
+        .mock { position: relative; z-index: 1; background: #fff; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow-lg); overflow: hidden; display: grid; grid-template-columns: 54px 1fr }
+        .mock-side { background: var(--ink); padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 14px }
+        .mock-side img { width: 26px }
+        .mock-side i { color: #64748b; font-size: 1.05rem }
+        .mock-side i.on { color: #5eead4; background: rgba(94,234,212,.12); padding: 7px; border-radius: 8px; font-size: 1rem }
+        .mock-main { min-width: 0 }
+        .mock-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: .78rem }
+        .mock-crumb { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+        .mock-crumb b { color: var(--ink); font-weight: 700 }
+        .mock-tag { background: var(--primary-50); color: var(--primary-600); border-radius: 6px; padding: 3px 9px; font-weight: 700; font-size: .68rem; white-space: nowrap }
+        .mock-sprint { display: flex; align-items: center; gap: 14px; padding: 12px 16px; background: var(--bg-soft); border-bottom: 1px solid var(--line) }
+        .mock-sprint .bar { flex: 1; height: 7px; background: #dbe3ec; border-radius: 99px; overflow: hidden }
+        .mock-sprint .bar i { display: block; height: 100%; width: 68%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 99px }
+        .mock-sprint span { font-size: .75rem; color: var(--muted); font-weight: 600; white-space: nowrap }
+        .kanban { padding: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+        .kcol { background: var(--bg-soft); border-radius: 12px; padding: 9px }
+        .kcol h6 { font-size: .7rem; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; margin: 2px 2px 9px }
+        .kcol h6 em { font-style: normal; background: #e2e8f0; color: var(--ink-2); border-radius: 99px; padding: 0 7px }
+        .kcard { background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; margin-bottom: 8px; box-shadow: var(--shadow-sm) }
+        .kcard p { font-size: .8rem; font-weight: 600; margin: 5px 0 8px; line-height: 1.35 }
+        .kmeta { display: flex; align-items: center; justify-content: space-between; font-size: .7rem; color: var(--muted) }
+        .pane .kmeta > span:first-child { font-family: var(--mono); font-size: .68rem; font-weight: 500 }
+        .tag { display: inline-block; font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 5px }
+        .tag.design { background: #e0f2fe; color: #0369a1 } .tag.dev { background: #dcfce7; color: #166534 }
+        .tag.bug { background: #fee2e2; color: #991b1b } .tag.review { background: #fef3c7; color: #92400e }
+        .av { width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: .6rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; margin-left: -5px }
+        .av:first-child { margin-left: 0 }
+        .float-chip { position: absolute; z-index: 2; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-md); padding: 10px 14px; font-size: .76rem; display: flex; align-items: center; gap: 10px; animation: bob 6s ease-in-out infinite }
+        .float-chip .ic { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--primary-50); color: var(--primary) }
+        .float-chip b { display: block; font-size: .8rem } .float-chip span { color: var(--muted); font-size: .75rem }
+        .chip-a { left: -26px; bottom: 44px } .chip-b { right: -14px; top: -20px; animation-delay: -3s }
+        @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-7px) } }
+
+        /* ─── Trust strip ─── */
+        .trust { padding: 34px 0 10px; text-align: center }
+        .trust small { display: block; text-transform: uppercase; letter-spacing: 1.2px; font-weight: 700; font-size: .72rem; color: var(--muted); margin-bottom: 16px }
+        .trust-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px }
+        .trust-list span { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 16px; font-size: .86rem; font-weight: 600; color: var(--ink-2) }
+        .trust-list i { color: var(--primary) }
+
+        /* ─── Sections ─── */
+        section.block { padding: 96px 0 }
+        .kicker { display: inline-flex; align-items: center; gap: 8px; color: var(--primary-600); font-weight: 700; font-size: .78rem; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px }
+        .kicker::before { content: ''; width: 22px; height: 2px; background: var(--primary); border-radius: 2px }
+        .sec-title { font-size: clamp(1.85rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.15 }
+        .sec-sub { color: var(--muted); font-size: 1.0625rem; line-height: 1.7; max-width: 620px }
+        .center .kicker { justify-content: center } .center .sec-sub { margin-inline: auto }
+
+        /* ─── Stats ─── */
+        .stats { background: linear-gradient(135deg, var(--primary-700), var(--primary) 55%, var(--accent)); color: #fff; padding: 52px 0; position: relative; overflow: hidden }
+        .stats::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.12) 1px, transparent 1px); background-size: 22px 22px; opacity: .5 }
+        .stats .container { position: relative }
+        .stat strong { display: block; font-size: clamp(2rem, 4vw, 2.9rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.1 }
+        .stat span { font-size: .9rem; color: rgba(255,255,255,.82); font-weight: 500 }
+
+        /* ─── Bento features ─── */
+        .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px }
+        .bcard { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; transition: transform .22s, box-shadow .22s, border-color .22s; grid-column: span 2; position: relative; overflow: hidden }
+        .bcard:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); border-color: #cfe9e5 }
+        .bcard.wide { grid-column: span 3 }
+        .ficon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-bottom: 16px; background: var(--primary-50); color: var(--primary); border: 1px solid var(--primary-100) }
+        .bcard h5 { font-weight: 700; font-size: 1.06rem; margin-bottom: 8px; letter-spacing: -.01em }
+        .bcard p { color: var(--muted); font-size: .92rem; line-height: 1.65; margin: 0 }
+        .bcard .mini { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap }
+        .chip { font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--bg-soft); color: var(--ink-2); border: 1px solid var(--line) }
+        .chip.t { background: var(--primary-50); color: var(--primary-600); border-color: var(--primary-100) }
+
+        /* ─── Product showcase ─── */
+        .showcase { background: var(--bg-soft) }
+        .tabs-pill { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 5px; gap: 4px; box-shadow: var(--shadow-sm) }
+        .tabs-pill button { border: 0; background: transparent; font: inherit; font-weight: 600; font-size: .9rem; color: var(--muted); padding: 9px 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; transition: all .15s }
+        .tabs-pill button:hover { color: var(--ink) }
+        .tabs-pill button.active { background: var(--primary); color: #fff; box-shadow: 0 6px 14px -6px rgba(13,148,136,.7) }
+        .stage { margin-top: 34px; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); overflow: hidden }
+        .stage-bar { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: #fbfcfe }
+        .stage-bar i { width: 11px; height: 11px; border-radius: 50%; display: block }
+        .stage-bar .url { margin-left: 14px; flex: 1; max-width: 360px; background: var(--bg-soft); border-radius: 8px; padding: 5px 12px; font-size: .74rem; color: var(--muted) }
+        .pane { display: none; padding: 26px } .pane.active { display: block; animation: fade .3s ease }
+        @keyframes fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+        .pane-copy h4 { font-weight: 800; letter-spacing: -.02em; font-size: 1.4rem }
+        .pane-copy p { color: var(--muted); line-height: 1.7 }
+        .pane-copy ul { list-style: none; padding: 0; margin: 18px 0 0 }
+        .pane-copy li { display: flex; gap: 10px; margin-bottom: 10px; font-size: .92rem; font-weight: 500 }
+        .pane-copy li i { color: var(--primary); margin-top: 2px }
+        .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .85rem; border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
+        .tbl td:first-child:not([colspan]) { font-family: var(--mono); font-size: .76rem; font-weight: 500; color: var(--muted) }
+        .tbl th { background: var(--bg-soft); color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .7px; padding: 10px 12px; text-align: left; font-weight: 700 }
+        .tbl td { padding: 11px 12px; border-top: 1px solid var(--line); vertical-align: middle; white-space: nowrap }
+        .tbl td.t { font-weight: 600; white-space: normal }
+        .sprint-head { background: var(--primary-50) !important; color: var(--primary-700); font-weight: 700 }
+        .st { font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 99px }
+        .st.todo { background: #eef2f7; color: #475569 } .st.prog { background: #ccfbf1; color: #0f766e } .st.rev { background: #fef3c7; color: #92400e } .st.done { background: #dcfce7; color: #166534 }
+        .hours { font-variant-numeric: tabular-nums; font-weight: 700 }
+        .ts-bar { height: 6px; width: 90px; background: #e2e8f0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle }
+        .ts-bar i { display: block; height: 100%; background: var(--primary) }
+
+        /* ─── Steps ─── */
+        .steps { position: relative; display: grid; gap: 18px }
+        .step { display: flex; gap: 18px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; transition: box-shadow .2s, border-color .2s }
+        .step:hover { box-shadow: var(--shadow-md); border-color: #cfe9e5 }
+        .step-n { flex: none; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 16px -8px rgba(13,148,136,.8) }
+        .step h5 { font-weight: 700; margin: 2px 0 4px } .step p { color: var(--muted); font-size: .92rem; margin: 0; line-height: 1.6 }
+
+        /* ─── Pricing ─── */
+        .pricing { background: var(--bg-soft) }
+        .pcard { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 32px 28px; height: 100%; position: relative; display: flex; flex-direction: column; transition: transform .22s, box-shadow .22s }
+        .pcard:hover { transform: translateY(-4px); box-shadow: var(--shadow-md) }
+        .pcard.pop { border: 2px solid var(--primary); box-shadow: var(--shadow-lg); background: linear-gradient(180deg, #fff, var(--primary-50)) }
+        .pop-badge { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, var(--primary), var(--accent)); color: #fff; font-size: .72rem; font-weight: 700; letter-spacing: .4px; border-radius: 99px; padding: 5px 16px; white-space: nowrap }
+        .pname { font-weight: 800; font-size: 1.05rem }
+        .pprice { font-size: 2.7rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; margin: 14px 0 6px }
+        .pprice sup { font-size: 1.1rem; top: -.9em; margin-right: 2px; color: var(--muted); font-weight: 700 }
+        .pprice small { font-size: .85rem; color: var(--muted); font-weight: 500; letter-spacing: 0 }
+        .pdesc { color: var(--muted); font-size: .86rem; min-height: 40px }
+        .pcard hr { border-color: var(--line); opacity: 1; margin: 18px 0 }
+        .pcard ul { list-style: none; padding: 0; margin: 0 0 24px; flex: 1 }
+        .pcard li { display: flex; gap: 10px; font-size: .88rem; margin-bottom: 10px }
+        .pcard li i { color: var(--primary); margin-top: 2px } .pcard li.off { color: #94a3b8 } .pcard li.off i { color: #cbd5e1 }
+        .all-incl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-top: 34px; font-size: .88rem; color: var(--muted); font-weight: 500 }
+        .all-incl i { color: var(--primary); margin-right: 6px }
+
+        /* ─── Story ─── */
+        .quote-card { background: linear-gradient(135deg, var(--primary-50), #e8f7fb); border: 1px solid var(--primary-100); border-radius: 22px; padding: 34px }
+        .quote-card blockquote { font-size: 1.08rem; line-height: 1.7; font-weight: 500; color: var(--ink-2); margin: 0 0 18px; position: relative; padding-top: 28px }
+        .quote-card blockquote::before { content: '\201C'; position: absolute; top: -14px; left: -4px; font-size: 4.6rem; color: var(--primary); opacity: .35; font-family: Georgia, serif; line-height: 1 }
+        .person { display: flex; align-items: center; gap: 12px }
+        .person .pa { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center }
+        .person b { display: block; font-size: .92rem } .person span { color: var(--muted); font-size: .8rem }
+        .mini-stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; text-align: center }
+        .mini-stat b { display: block; font-size: 1.6rem; font-weight: 800; color: var(--primary); letter-spacing: -.02em } .mini-stat span { font-size: .78rem; color: var(--muted); font-weight: 500 }
+        .vm { background: var(--bg-soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; height: 100% }
+        .vm h5 { font-size: 1rem; font-weight: 700; color: var(--primary-600); display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
+        .vm p { margin: 0; color: var(--ink-2); font-size: .9rem; line-height: 1.65 }
+
+        /* ─── Testimonials ─── */
+        .testimonials { background: var(--bg-soft) }
+        .tcard { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; height: 100%; display: flex; flex-direction: column; box-shadow: var(--shadow-sm) }
+        .stars { color: #f59e0b; letter-spacing: 2px; font-size: .95rem; margin-bottom: 12px }
+        .tcard p { color: var(--ink-2); font-size: .95rem; line-height: 1.7; flex: 1 }
+        .tav { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 700; font-size: .85rem; display: flex; align-items: center; justify-content: center; flex: none }
+
+        /* ─── FAQ ─── */
+        .accordion { --bs-accordion-border-color: var(--line); --bs-accordion-btn-focus-box-shadow: 0 0 0 3px rgba(13,148,136,.25); --bs-accordion-active-bg: var(--primary-50); --bs-accordion-active-color: var(--primary-700); --bs-accordion-border-radius: 14px }
+        .accordion-item { border-radius: 14px !important; margin-bottom: 12px; overflow: hidden; border: 1px solid var(--line) !important }
+        .accordion-button { font-weight: 700; font-size: .98rem; padding: 18px 22px }
+        .accordion-button:not(.collapsed) { box-shadow: none }
+        .accordion-body { color: var(--muted); line-height: 1.7; font-size: .93rem; padding: 4px 22px 20px }
+
+        /* ─── CTA ─── */
+        .cta { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--primary-700), var(--primary) 50%, var(--accent)); color: #fff; padding: 88px 0; text-align: center }
+        .cta::before, .cta::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255,255,255,.07) }
+        .cta::before { width: 380px; height: 380px; top: -140px; left: -100px } .cta::after { width: 320px; height: 320px; bottom: -130px; right: -80px }
+        .cta .container { position: relative; z-index: 1 }
+        .cta h2 { font-weight: 800; font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -.03em }
+        .cta p { color: rgba(255,255,255,.86); font-size: 1.08rem; max-width: 540px; margin: 14px auto 30px }
+
+        /* ─── Footer ─── */
+        footer { background: var(--ink); color: #94a3b8; padding: 70px 0 28px }
+        .f-desc { font-size: .88rem; line-height: 1.7; max-width: 300px; color: #7c8aa0 }
+        .f-head { font-size: .75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #fff; margin-bottom: 16px }
+        .f-link { display: block; color: #7c8aa0; font-size: .88rem; margin-bottom: 10px; transition: color .15s }
+        .f-link:hover { color: #5eead4 }
+        .f-product { font-size: .86rem; color: #7c8aa0; margin-bottom: 0 }
+        .f-product a, .f-link-inline { color: #cbd5e1; font-weight: 600; transition: color .15s }
+        .f-product a:hover, .f-link-inline:hover { color: #5eead4 }
+        .f-product i { font-size: .7rem; margin-left: 2px }
+        .social a { width: 36px; height: 36px; border-radius: 9px; background: #162033; color: #94a3b8; display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; transition: all .15s }
+        .social a:hover { background: var(--primary); color: #fff }
+        .f-bottom { border-top: 1px solid #1a2538; margin-top: 44px; padding-top: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: .82rem }
+
+        /* ─── Use cases ─── */
+        .usecases { background: #fff; padding: 84px 0 20px }
+        .ucard { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; height: 100%; transition: transform .22s, box-shadow .22s, border-color .22s; display: flex; flex-direction: column }
+        .ucard:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); border-color: #cfe9e5 }
+        .ucard .ficon { margin-bottom: 14px }
+        .ucard h5 { font-weight: 700; font-size: 1.02rem; margin-bottom: 6px }
+        .ucard p { color: var(--muted); font-size: .9rem; line-height: 1.6; margin: 0 0 16px; flex: 1 }
+        .ucard .uc-link { font-size: .84rem; font-weight: 700; color: var(--primary-600) }
+        .ucard .uc-link i { transition: transform .15s } .ucard:hover .uc-link i { transform: translateX(3px) }
+
+        /* ─── Screenshot slot ─── */
+        .shot-img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--shadow-md) }
+
+        /* ─── Contact / demo ─── */
+        .contact { background: var(--bg-soft) }
+        .contact-card { background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-md); overflow: hidden }
+        .contact-side { background: linear-gradient(160deg, var(--primary-700), var(--primary) 60%, var(--accent)); color: #fff; padding: 40px 34px; height: 100%; position: relative; overflow: hidden }
+        .contact-side::after { content: ''; position: absolute; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.08); right: -90px; bottom: -90px }
+        .contact-side h3 { font-weight: 800; letter-spacing: -.02em; font-size: 1.5rem }
+        .contact-side p { color: rgba(255,255,255,.85); line-height: 1.7 }
+        .contact-side ul { list-style: none; padding: 0; margin: 24px 0 0; position: relative; z-index: 1 }
+        .contact-side li { display: flex; gap: 12px; margin-bottom: 16px; font-size: .92rem }
+        .contact-side li .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .78rem }
+        .contact-side .by { margin-top: 26px; font-size: .82rem; color: rgba(255,255,255,.75); position: relative; z-index: 1 }
+        .contact-side .by a { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px }
+        .contact-form { padding: 38px 36px }
+        .contact-form label { font-size: .8rem; font-weight: 700; color: var(--ink-2); margin-bottom: 6px }
+        .contact-form .form-control, .contact-form .form-select { border: 1px solid var(--line); border-radius: 10px; padding: .65rem .85rem; font-size: .92rem; background-color: #fbfcfe }
+        .contact-form .form-control:focus, .contact-form .form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(13,148,136,.18); background: #fff }
+        .contact-form .hint { font-size: .76rem; color: var(--muted); margin-top: 12px }
+        .form-ok { display: none; text-align: center; padding: 30px 10px }
+        .form-ok .big { width: 64px; height: 64px; border-radius: 50%; background: var(--primary-50); color: var(--primary); font-size: 2rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px }
+
+        /* ─── Back to top & reveal ─── */
+        .to-top { position: fixed; right: 22px; bottom: 22px; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--primary); color: #fff; box-shadow: var(--shadow-md); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transform: translateY(10px); transition: all .2s; z-index: 900 }
+        .to-top.show { opacity: 1; pointer-events: auto; transform: none }
+        .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease }
+        .reveal.in { opacity: 1; transform: none }
+
+        /* ─── Responsive ─── */
+        @media (max-width: 991px) {
+            .hero { padding: 56px 0 70px } section.block { padding: 70px 0 }
+            .bento { grid-template-columns: repeat(2, 1fr) } .bcard, .bcard.wide { grid-column: span 1 }
+            .chip-a, .chip-b { display: none }
+        }
+        @media (max-width: 640px) {
+            .bento { grid-template-columns: 1fr } .kanban { grid-template-columns: 1fr 1fr } .kcol:nth-child(3) { display: none }
+            .tabs-pill { display: flex; overflow-x: auto; max-width: 100% } .tabs-pill button { white-space: nowrap; padding: 9px 14px }
+            .pane { padding: 16px } .mock { grid-template-columns: 44px 1fr }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important } html { scroll-behavior: auto }
+            .reveal { opacity: 1; transform: none }
+        }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <div class="announce">Free forever for individuals &middot; Unlimited projects, boards and members on every plan. <a href="#pricing">See pricing <i class="bi bi-arrow-right"></i></a></div>
+
+    <!-- ════════ NAVBAR ════════ -->
+    <nav class="navbar navbar-expand-lg" id="nav" aria-label="Main">
+        <div class="container">
+            <a class="navbar-brand p-0" href="#top"><img src="../wwwroot/img/Logo/flowtick.svg" width="150" alt="Flowtick" /></a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu" aria-controls="navMenu" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+            <div class="collapse navbar-collapse" id="navMenu">
+                <ul class="navbar-nav mx-auto gap-lg-1 py-3 py-lg-0">
+                    <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#product">Product</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#how-it-works">How it works</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#pricing">Pricing</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#story">Our story</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#faq">FAQ</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
+                </ul>
+                <div class="d-flex gap-2 pb-3 pb-lg-0">
+                    <a class="btn-ft btn-ft-ghost" href="#">Log in</a>
+                    <a class="btn-ft btn-ft-primary" href="#">Get started free</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main id="main">
+    <!-- ════════ HERO ════════ -->
+    <header class="hero" id="top">
+        <div class="container">
+            <div class="row align-items-center g-5">
+                <div class="col-lg-6">
+                    <span class="eyebrow"><span class="pill">New</span> Scrum sprints &amp; timesheets are here</span>
+                    <h1>Plan, track and ship work <span class="grad-text">without the chaos.</span></h1>
+                    <p class="lead">Flowtick brings Kanban and Scrum boards, backlogs, sprints and timesheets into one simple workspace, so your whole team always knows what&rsquo;s next.</p>
+                    <div class="d-flex flex-wrap gap-3 mt-4">
+                        <a class="btn-ft btn-ft-primary btn-ft-lg" href="#">Start for free <i class="bi bi-arrow-right"></i></a>
+                        <a class="btn-ft btn-ft-ghost btn-ft-lg" href="#contact"><i class="bi bi-calendar-check"></i> Book a demo</a>
+                    </div>
+                    <div class="hero-note">
+                        <span><i class="bi bi-check-circle-fill"></i>No credit card required</span>
+                        <span><i class="bi bi-check-circle-fill"></i>Set up in minutes</span>
+                        <span><i class="bi bi-check-circle-fill"></i>Unlimited members</span>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="mock-wrap">
+                        <div class="float-chip chip-b"><div class="ic"><i class="bi bi-check2-circle"></i></div><div><b>Sprint 12 on track</b><span>68% complete</span></div></div>
+                        <div class="mock" role="img" aria-label="Flowtick sprint board preview">
+                            <div class="mock-side"><img src="../wwwroot/img/Logo/flowtick-round.svg" alt="" /><i class="bi bi-house on"></i><i class="bi bi-kanban"></i><i class="bi bi-list-task"></i><i class="bi bi-clock-history"></i><i class="bi bi-people"></i></div>
+                            <div class="mock-main">
+                                <div class="mock-top"><div class="mock-crumb">Projects / <b>Marketing Website</b> / Board</div><span class="mock-tag"><i class="bi bi-kanban"></i> Sprint Board</span></div>
+                                <div class="mock-sprint"><span>Sprint 12</span><div class="bar"><i></i></div><span>17 / 25 tasks</span></div>
+                                <div class="kanban">
+                                    <div class="kcol"><h6>To Do <em>3</em></h6>
+                                        <div class="kcard"><span class="tag design">Design</span><p>Redesign landing page</p><div class="kmeta"><span><i class="bi bi-calendar3"></i> Nov 28</span><span><span class="av" style="background:#0d9488">A</span><span class="av" style="background:#0891b2">M</span></span></div></div>
+                                        <div class="kcard"><span class="tag dev">Dev</span><p>API integration</p><div class="kmeta"><span><i class="bi bi-calendar3"></i> Dec 02</span><span class="av" style="background:#7c3aed">R</span></div></div>
+                                    </div>
+                                    <div class="kcol"><h6>In Progress <em>2</em></h6>
+                                        <div class="kcard"><span class="tag dev">Dev</span><p>Build dashboard UI</p><div class="kmeta"><span><i class="bi bi-calendar3"></i> Nov 26</span><span><span class="av" style="background:#0d9488">S</span><span class="av" style="background:#ea580c">J</span></span></div></div>
+                                        <div class="kcard"><span class="tag design">Design</span><p>Mobile wireframes</p><div class="kmeta"><span><i class="bi bi-calendar3"></i> Nov 27</span><span class="av" style="background:#0891b2">K</span></div></div>
+                                    </div>
+                                    <div class="kcol"><h6>Review <em>2</em></h6>
+                                        <div class="kcard"><span class="tag review">Review</span><p>Email templates</p><div class="kmeta"><span><i class="bi bi-calendar3"></i> Nov 25</span><span class="av" style="background:#d97706">T</span></div></div>
+                                        <div class="kcard"><span class="tag bug">Bug</span><p>Fix auth redirect</p><div class="kmeta"><span><i class="bi bi-calendar3"></i> Nov 25</span><span class="av" style="background:#7c3aed">P</span></div></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="float-chip chip-a"><div class="ic"><i class="bi bi-person-plus"></i></div><div><b>New member joined</b><span>Invited by email</span></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ════════ USE CASES ════════ -->
+    <section class="usecases" id="use-cases">
+        <div class="container">
+            <div class="text-center center mb-5 reveal">
+                <div class="kicker">Who it&rsquo;s for</div>
+                <h2 class="sec-title">Built for the way your team works</h2>
+                <p class="sec-sub mt-3">Whether you ship software or run client projects, Flowtick adapts to your process.</p>
+            </div>
+            <div class="row g-4">
+                <div class="col-sm-6 col-lg-3 reveal"><div class="ucard"><div class="ficon"><i class="bi bi-code-slash"></i></div><h5>Software teams</h5><p>Run Scrum sprints, groom the backlog and track bugs from report to release in one place.</p><a class="uc-link" href="#product">See boards &amp; sprints <i class="bi bi-arrow-right"></i></a></div></div>
+                <div class="col-sm-6 col-lg-3 reveal"><div class="ucard"><div class="ficon"><i class="bi bi-palette"></i></div><h5>Design &amp; marketing</h5><p>Move campaigns and creative work through your own review stages with clear owners and deadlines.</p><a class="uc-link" href="#features">See custom workflows <i class="bi bi-arrow-right"></i></a></div></div>
+                <div class="col-sm-6 col-lg-3 reveal"><div class="ucard"><div class="ficon"><i class="bi bi-buildings"></i></div><h5>Agencies &amp; services</h5><p>Keep every client project separate, assign roles per project and log hours for reporting.</p><a class="uc-link" href="#product">See timesheets <i class="bi bi-arrow-right"></i></a></div></div>
+                <div class="col-sm-6 col-lg-3 reveal"><div class="ucard"><div class="ficon"><i class="bi bi-rocket-takeoff"></i></div><h5>Startups</h5><p>Start free, invite the whole team and grow into paid storage and support only when you need it.</p><a class="uc-link" href="#pricing">See pricing <i class="bi bi-arrow-right"></i></a></div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ FEATURES ════════ -->
+    <section class="block" id="features">
+        <div class="container">
+            <div class="text-center center mb-5 reveal">
+                <div class="kicker">Features</div>
+                <h2 class="sec-title">Everything your team needs, nothing it doesn&rsquo;t</h2>
+                <p class="sec-sub mt-3">From flexible boards to sprint planning and time tracking, Flowtick covers the whole delivery workflow in one place.</p>
+            </div>
+            <div class="bento">
+                <div class="bcard wide reveal"><div class="ficon"><i class="bi bi-kanban"></i></div><h5>Kanban &amp; Scrum boards</h5><p>Create unlimited boards per project. Use Kanban for continuous flow or Scrum for sprint-based delivery, and switch whenever your team needs to.</p><div class="mini"><span class="chip t">Kanban</span><span class="chip t">Scrum</span><span class="chip">Drag &amp; drop</span></div></div>
+                <div class="bcard wide reveal"><div class="ficon"><i class="bi bi-list-task"></i></div><h5>Backlog &amp; sprint planning</h5><p>Groom your backlog, plan sprints and move work in with a couple of clicks. Keep every sprint scoped and visible.</p><div class="mini"><span class="chip t">Backlog</span><span class="chip t">Sprints</span><span class="chip">Story points</span></div></div>
+                <div class="bcard reveal"><div class="ficon"><i class="bi bi-diagram-3"></i></div><h5>Custom workflows</h5><p>Define your own stages and transitions to match exactly how your team works.</p></div>
+                <div class="bcard reveal"><div class="ficon"><i class="bi bi-check2-circle"></i></div><h5>Rich task management</h5><p>Descriptions, due dates, attachments, labels, priorities, comments and full history on every task.</p></div>
+                <div class="bcard reveal"><div class="ficon"><i class="bi bi-clock-history"></i></div><h5>Timesheets</h5><p>Log work against tasks and review hours per person and per project.</p></div>
+                <div class="bcard reveal"><div class="ficon"><i class="bi bi-people"></i></div><h5>Team collaboration</h5><p>Invite unlimited members, assign roles and keep everyone aligned in one shared workspace.</p></div>
+                <div class="bcard reveal"><div class="ficon"><i class="bi bi-shield-check"></i></div><h5>Roles &amp; permissions</h5><p>Control access at every level with owners, editors and viewers across projects.</p></div>
+                <div class="bcard reveal"><div class="ficon"><i class="bi bi-bell"></i></div><h5>Smart notifications</h5><p>Get notified about what matters: assignments, reviews and completed work, without the noise.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ STATS ════════ -->
+    <div class="stats">
+        <div class="container">
+            <div class="row g-4 text-center">
+                <div class="col-6 col-md-3 stat"><strong>515+</strong><span>Active teams</span></div>
+                <div class="col-6 col-md-3 stat"><strong>Unlimited</strong><span>Projects &amp; members</span></div>
+                <div class="col-6 col-md-3 stat"><strong>99.99%</strong><span>Uptime</span></div>
+                <div class="col-6 col-md-3 stat"><strong>4.9/5</strong><span>Customer rating</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ PRODUCT SHOWCASE ════════ -->
+    <section class="block showcase" id="product">
+        <div class="container">
+            <div class="text-center center reveal">
+                <div class="kicker">Product</div>
+                <h2 class="sec-title">One workspace, every view you need</h2>
+                <p class="sec-sub mt-3">Switch between the board, backlog and timesheet without losing context.</p>
+                <div class="tabs-pill mt-4" role="tablist" aria-label="Product views">
+                    <button class="active" role="tab" aria-selected="true" data-pane="p-board"><i class="bi bi-kanban"></i>Board</button>
+                    <button role="tab" aria-selected="false" data-pane="p-backlog"><i class="bi bi-list-task"></i>Backlog</button>
+                    <button role="tab" aria-selected="false" data-pane="p-time"><i class="bi bi-clock-history"></i>Timesheet</button>
+                </div>
+            </div>
+            <div class="stage reveal">
+                <div class="stage-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><div class="url"><i class="bi bi-lock-fill me-1"></i>app.flowtick.com</div></div>
+
+                <div class="pane active" id="p-board">
+                    <div class="row g-4 align-items-center">
+                        <div class="col-lg-4 pane-copy">
+                            <h4>See the whole sprint at a glance</h4>
+                            <p>Drag cards across columns, filter by assignee and open any task in a detailed view without leaving the board.</p>
+                            <ul><li><i class="bi bi-check-circle-fill"></i>Kanban and Scrum board types</li><li><i class="bi bi-check-circle-fill"></i>Task types, priorities and labels</li><li><i class="bi bi-check-circle-fill"></i>Quick create from any column</li></ul>
+                        </div>
+                        <div class="col-lg-8" data-shot="board">
+                            <div class="kanban" style="grid-template-columns:repeat(4,1fr);padding:0">
+                                <div class="kcol"><h6>To Do <em>2</em></h6><div class="kcard"><span class="tag design">Design</span><p>Brand style guide</p><div class="kmeta"><span>FT-41</span><span class="av" style="background:#0d9488">A</span></div></div><div class="kcard"><span class="tag dev">Dev</span><p>Notification settings</p><div class="kmeta"><span>FT-44</span><span class="av" style="background:#7c3aed">R</span></div></div></div>
+                                <div class="kcol"><h6>In Progress <em>2</em></h6><div class="kcard"><span class="tag dev">Dev</span><p>Sprint report page</p><div class="kmeta"><span>FT-38</span><span class="av" style="background:#ea580c">J</span></div></div><div class="kcard"><span class="tag design">Design</span><p>Mobile wireframes</p><div class="kmeta"><span>FT-36</span><span class="av" style="background:#0891b2">K</span></div></div></div>
+                                <div class="kcol"><h6>Review <em>1</em></h6><div class="kcard"><span class="tag bug">Bug</span><p>Fix auth redirect</p><div class="kmeta"><span>FT-33</span><span class="av" style="background:#7c3aed">P</span></div></div></div>
+                                <div class="kcol"><h6>Done <em>2</em></h6><div class="kcard"><span class="tag dev">Dev</span><p>CI/CD pipeline</p><div class="kmeta"><span>FT-29</span><span class="av" style="background:#16a34a">N</span></div></div><div class="kcard"><span class="tag review">Review</span><p>Email templates</p><div class="kmeta"><span>FT-30</span><span class="av" style="background:#d97706">T</span></div></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pane" id="p-backlog">
+                    <div class="row g-4 align-items-center">
+                        <div class="col-lg-4 pane-copy">
+                            <h4>Plan sprints from a clean backlog</h4>
+                            <p>Group work into sprints, track status and keep your next iteration scoped before it starts.</p>
+                            <ul><li><i class="bi bi-check-circle-fill"></i>Create and confirm sprints</li><li><i class="bi bi-check-circle-fill"></i>Move tasks between backlog and sprint</li><li><i class="bi bi-check-circle-fill"></i>Status and assignee at a glance</li></ul>
+                        </div>
+                        <div class="col-lg-8" data-shot="backlog"><div class="table-responsive">
+                            <table class="tbl"><thead><tr><th>Key</th><th>Title</th><th>Assignee</th><th>Status</th><th>Pts</th></tr></thead><tbody>
+                                <tr><td colspan="5" class="sprint-head"><i class="bi bi-lightning-charge-fill me-1"></i>Sprint 12 &middot; Nov 17 – Nov 28</td></tr>
+                                <tr><td>FT-38</td><td class="t">Sprint report page</td><td>Jamal</td><td><span class="st prog">In Progress</span></td><td>5</td></tr>
+                                <tr><td>FT-33</td><td class="t">Fix auth redirect</td><td>Priya</td><td><span class="st rev">Review</span></td><td>2</td></tr>
+                                <tr><td>FT-29</td><td class="t">CI/CD pipeline</td><td>Nina</td><td><span class="st done">Done</span></td><td>8</td></tr>
+                                <tr><td colspan="5" class="sprint-head" style="background:#eef2f7 !important;color:#475569">Backlog</td></tr>
+                                <tr><td>FT-44</td><td class="t">Notification settings</td><td>Unassigned</td><td><span class="st todo">To Do</span></td><td>3</td></tr>
+                                <tr><td>FT-45</td><td class="t">Export timesheet to CSV</td><td>Unassigned</td><td><span class="st todo">To Do</span></td><td>5</td></tr>
+                            </tbody></table></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pane" id="p-time">
+                    <div class="row g-4 align-items-center">
+                        <div class="col-lg-4 pane-copy">
+                            <h4>Know where the hours go</h4>
+                            <p>Log time against tasks and review totals by person, task and date range, ready for reporting.</p>
+                            <ul><li><i class="bi bi-check-circle-fill"></i>Date-range filtering</li><li><i class="bi bi-check-circle-fill"></i>Hours per task and per member</li><li><i class="bi bi-check-circle-fill"></i>Estimated vs. logged at a glance</li></ul>
+                        </div>
+                        <div class="col-lg-8" data-shot="timesheet"><div class="table-responsive">
+                            <table class="tbl"><thead><tr><th>Task</th><th>Member</th><th>Date</th><th>Progress</th><th>Logged</th></tr></thead><tbody>
+                                <tr><td class="t">Sprint report page</td><td>Jamal</td><td>Nov 24</td><td><span class="ts-bar"><i style="width:70%"></i></span></td><td class="hours">5.5h</td></tr>
+                                <tr><td class="t">Mobile wireframes</td><td>Kamran</td><td>Nov 24</td><td><span class="ts-bar"><i style="width:45%"></i></span></td><td class="hours">3.0h</td></tr>
+                                <tr><td class="t">Fix auth redirect</td><td>Priya</td><td>Nov 23</td><td><span class="ts-bar"><i style="width:90%"></i></span></td><td class="hours">2.5h</td></tr>
+                                <tr><td class="t">CI/CD pipeline</td><td>Nina</td><td>Nov 21</td><td><span class="ts-bar"><i style="width:100%"></i></span></td><td class="hours">8.0h</td></tr>
+                                <tr><td colspan="4" class="text-end fw-bold">Total</td><td class="hours">19.0h</td></tr>
+                            </tbody></table></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ HOW IT WORKS ════════ -->
+    <section class="block" id="how-it-works">
+        <div class="container">
+            <div class="row g-5 align-items-center">
+                <div class="col-lg-5 reveal">
+                    <div class="kicker">How it works</div>
+                    <h2 class="sec-title">Up and running in minutes</h2>
+                    <p class="sec-sub mt-3">No onboarding calls and no lengthy setup. Sign up and start managing your first project right away.</p>
+                    <a class="btn-ft btn-ft-primary btn-ft-lg mt-4" href="#">Try it free <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div class="col-lg-7">
+                    <div class="steps">
+                        <div class="step reveal"><div class="step-n">1</div><div><h5>Create your workspace</h5><p>Sign up free and set up your account in seconds. No credit card needed.</p></div></div>
+                        <div class="step reveal"><div class="step-n">2</div><div><h5>Create a project &amp; choose a board</h5><p>Start a project and pick Kanban or Scrum, then shape the workflow to fit your team.</p></div></div>
+                        <div class="step reveal"><div class="step-n">3</div><div><h5>Invite your team</h5><p>Send invites by email, assign roles and get everyone working together instantly.</p></div></div>
+                        <div class="step reveal"><div class="step-n">4</div><div><h5>Create tasks &amp; ship faster</h5><p>Add tasks, assign them, set priorities and due dates, then track progress as work gets done.</p></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ PRICING ════════ -->
+    <section class="block pricing" id="pricing">
+        <div class="container">
+            <div class="text-center center mb-5 reveal">
+                <div class="kicker">Pricing</div>
+                <h2 class="sec-title">Simple, honest pricing</h2>
+                <p class="sec-sub mt-3">Every plan includes unlimited projects, boards and members. You only pay for storage and premium support.</p>
+            </div>
+            <div class="row g-4 justify-content-center">
+                <div class="col-sm-6 col-xl-3 reveal"><div class="pcard">
+                    <div class="pname">Personal</div><div class="pprice"><sup>$</sup>0<small> /month</small></div><div class="pdesc">For freelancers and solo builders</div><hr>
+                    <ul><li><i class="bi bi-check-circle-fill"></i>Unlimited projects, boards &amp; members</li><li><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</li><li><i class="bi bi-check-circle-fill"></i>Custom workflows</li><li><i class="bi bi-check-circle-fill"></i>5 GB storage</li><li class="off"><i class="bi bi-dash-circle"></i>Priority support</li></ul>
+                    <a class="btn-ft btn-ft-ghost w-100" href="#">Get started free</a></div></div>
+                <div class="col-sm-6 col-xl-3 reveal"><div class="pcard">
+                    <div class="pname">Starter</div><div class="pprice"><sup>$</sup>12<small> /month</small></div><div class="pdesc">For small teams picking up pace</div><hr>
+                    <ul><li><i class="bi bi-check-circle-fill"></i>Unlimited projects, boards &amp; members</li><li><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</li><li><i class="bi bi-check-circle-fill"></i>Custom workflows</li><li><i class="bi bi-check-circle-fill"></i>50 GB storage</li><li class="off"><i class="bi bi-dash-circle"></i>Priority support</li></ul>
+                    <a class="btn-ft btn-ft-ghost w-100" href="#">Start with Starter</a></div></div>
+                <div class="col-sm-6 col-xl-3 reveal"><div class="pcard pop"><div class="pop-badge"><i class="bi bi-star-fill me-1"></i>Most popular</div>
+                    <div class="pname">Professional</div><div class="pprice"><sup>$</sup>29<small> /month</small></div><div class="pdesc">For growing teams that need more power</div><hr>
+                    <ul><li><i class="bi bi-check-circle-fill"></i>Unlimited projects, boards &amp; members</li><li><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</li><li><i class="bi bi-check-circle-fill"></i>Custom workflows</li><li><i class="bi bi-check-circle-fill"></i>500 GB storage</li><li><i class="bi bi-check-circle-fill"></i>24/7 priority support</li></ul>
+                    <a class="btn-ft btn-ft-primary w-100" href="#">Go Professional</a></div></div>
+                <div class="col-sm-6 col-xl-3 reveal"><div class="pcard">
+                    <div class="pname">Custom</div><div class="pprice" style="font-size:2rem;margin-top:22px">Let&rsquo;s talk</div><div class="pdesc" style="margin-top:12px">For enterprises with specific needs and scale</div><hr>
+                    <ul><li><i class="bi bi-check-circle-fill"></i>Unlimited projects, boards &amp; members</li><li><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</li><li><i class="bi bi-check-circle-fill"></i>Custom workflows</li><li><i class="bi bi-check-circle-fill"></i>Unlimited storage</li><li><i class="bi bi-check-circle-fill"></i>Dedicated account manager</li></ul>
+                    <a class="btn-ft btn-ft-ghost w-100" href="#contact">Contact sales</a></div></div>
+            </div>
+            <div class="all-incl"><span><i class="bi bi-infinity"></i>Unlimited projects</span><span><i class="bi bi-people"></i>Unlimited members</span><span><i class="bi bi-credit-card-2-front"></i>No credit card to start</span></div>
+        </div>
+    </section>
+
+    <!-- ════════ STORY ════════ -->
+    <section class="block" id="story">
+        <div class="container">
+            <div class="row g-5 align-items-center">
+                <div class="col-lg-6 order-lg-2 reveal">
+                    <div class="kicker">Our story</div>
+                    <h2 class="sec-title">Built out of frustration. Refined with purpose.</h2>
+                    <p class="mt-3 text-secondary" style="line-height:1.8">In 2023, our founders had enough. After years of switching between bloated, confusing tools just to keep projects on track, they decided to stop complaining and start building.</p>
+                    <p class="text-secondary" style="line-height:1.8">The idea was simple: a project management tool that is genuinely easy to use but doesn&rsquo;t cut corners on features. No fluff and no learning curve. Just a workspace that works.</p>
+                    <div class="row g-3 mt-2">
+                        <div class="col-md-6"><div class="vm"><h5><i class="bi bi-eye"></i>Our vision</h5><p>A world where every team, big or small, has the tools to do their best work without fighting the software they use every day.</p></div></div>
+                        <div class="col-md-6"><div class="vm"><h5><i class="bi bi-bullseye"></i>Our mission</h5><p>To make powerful project management accessible to everyone by combining simplicity and flexibility in one platform.</p></div></div>
+                    </div>
+                </div>
+                <div class="col-lg-6 order-lg-1 reveal">
+                    <div class="quote-card">
+                        <blockquote>We were tired of tools that made simple things complicated. We built Flowtick because we needed it ourselves, and it turns out, so did everyone else.</blockquote>
+                        <div class="person"><div class="pa">SU</div><div><b>Shahid Ullah</b><span>Co-founder &amp; CEO, Flowtick</span></div></div>
+                        <div class="row g-3 mt-3">
+                            <div class="col-6"><div class="mini-stat"><b>2023</b><span>Founded</span></div></div>
+                            <div class="col-6"><div class="mini-stat"><b>515+</b><span>Teams globally</span></div></div>
+                            <div class="col-6"><div class="mini-stat"><b>4.9&#9733;</b><span>Avg. rating</span></div></div>
+                            <div class="col-6"><div class="mini-stat"><b>99.99%</b><span>Uptime SLA</span></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ TESTIMONIALS ════════ -->
+    <section class="block testimonials">
+        <div class="container">
+            <div class="text-center center mb-5 reveal">
+                <div class="kicker">Testimonials</div>
+                <h2 class="sec-title">Loved by teams everywhere</h2>
+                <p class="sec-sub mt-3">Here&rsquo;s what Flowtick users have to say.</p>
+            </div>
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4 reveal"><div class="tcard"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>&ldquo;Flowtick replaced three different tools for us. Our team went from chaotic email threads to clean, focused sprints in under a week.&rdquo;</p><div class="person"><div class="tav">AU</div><div><b>Aman Ullah Aman</b><span>Engineering Manager, Tech4Tech</span></div></div></div></div>
+                <div class="col-md-6 col-lg-4 reveal"><div class="tcard"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>&ldquo;The custom workflow feature is a game changer. We built a flow that matches our exact process, with no workarounds and no hacks.&rdquo;</p><div class="person"><div class="tav" style="background:#7c3aed">NK</div><div><b>Nauman Khan</b><span>Product Lead, Mind-Change Startup</span></div></div></div></div>
+                <div class="col-md-6 col-lg-4 reveal"><div class="tcard"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>&ldquo;The free plan alone is better than most paid tools. We started there and upgraded because we wanted to, not because we were forced.&rdquo;</p><div class="person"><div class="tav" style="background:#ea580c">AR</div><div><b>Ali Raza</b><span>Founder, Fintech Startup</span></div></div></div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ FAQ ════════ -->
+    <section class="block" id="faq">
+        <div class="container">
+            <div class="row g-5">
+                <div class="col-lg-4 reveal">
+                    <div class="kicker">FAQ</div>
+                    <h2 class="sec-title">Questions, answered</h2>
+                    <p class="sec-sub mt-3">Can&rsquo;t find what you&rsquo;re looking for? Reach out and we&rsquo;ll help.</p>
+                    <a class="btn-ft btn-ft-ghost mt-3" href="#"><i class="bi bi-chat-dots"></i>Contact us</a>
+                </div>
+                <div class="col-lg-8 reveal">
+                    <div class="accordion" id="faqAcc">
+                        <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#f1" aria-expanded="true">Is Flowtick really free to start?</button></h3><div id="f1" class="accordion-collapse collapse show" data-bs-parent="#faqAcc"><div class="accordion-body">Yes. The Personal plan is free and includes unlimited projects, boards and members. No credit card is required to sign up.</div></div></div>
+                        <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f2" aria-expanded="false">What&rsquo;s the difference between Kanban and Scrum boards?</button></h3><div id="f2" class="accordion-collapse collapse" data-bs-parent="#faqAcc"><div class="accordion-body">Kanban boards are built for continuous flow. Scrum boards add backlog and sprint planning for iteration-based delivery. You can create both in the same project.</div></div></div>
+                        <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f3" aria-expanded="false">How many people can I invite?</button></h3><div id="f3" class="accordion-collapse collapse" data-bs-parent="#faqAcc"><div class="accordion-body">As many as you like. Every plan includes unlimited members, and you control what each person can do with roles and permissions.</div></div></div>
+                        <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f4" aria-expanded="false">What do I pay for on the paid plans?</button></h3><div id="f4" class="accordion-collapse collapse" data-bs-parent="#faqAcc"><div class="accordion-body">Paid plans add more storage and priority support. The core features stay the same on every plan.</div></div></div>
+                        <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f5" aria-expanded="false">Can I track time on tasks?</button></h3><div id="f5" class="accordion-collapse collapse" data-bs-parent="#faqAcc"><div class="accordion-body">Yes. Log work against tasks and review hours by person and date range in the Timesheet view.</div></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ CONTACT / DEMO ════════ -->
+    <section class="block contact" id="contact">
+        <div class="container">
+            <div class="text-center center mb-5 reveal">
+                <div class="kicker">Contact</div>
+                <h2 class="sec-title">Talk to our team</h2>
+                <p class="sec-sub mt-3">Book a walkthrough, ask about the Custom plan or tell us what you need. We&rsquo;ll get back to you.</p>
+            </div>
+            <div class="contact-card reveal">
+                <div class="row g-0">
+                    <div class="col-lg-5">
+                        <div class="contact-side">
+                            <h3>What happens next</h3>
+                            <p>A short conversation, tailored to how your team works.</p>
+                            <ul>
+                                <li><span class="n">1</span><span>You send us a few details about your team.</span></li>
+                                <li><span class="n">2</span><span>We reply to schedule a walkthrough of Flowtick.</span></li>
+                                <li><span class="n">3</span><span>We help you set up your first project and board.</span></li>
+                            </ul>
+                            <div class="by">Flowtick is a product of <a href="https://bkinfotech.net" target="_blank" rel="noopener">BK-InfoTech</a></div>
+                        </div>
+                    </div>
+                    <div class="col-lg-7">
+                        <div class="contact-form">
+                            <form id="demoForm" novalidate>
+                                <div class="row g-3">
+                                    <div class="col-md-6"><label for="cName">Full name</label><input class="form-control" id="cName" name="name" autocomplete="name" required placeholder="Jane Smith" /></div>
+                                    <div class="col-md-6"><label for="cEmail">Work email</label><input class="form-control" type="email" id="cEmail" name="email" autocomplete="email" required placeholder="jane@company.com" /></div>
+                                    <div class="col-md-6"><label for="cCompany">Company</label><input class="form-control" id="cCompany" name="company" autocomplete="organization" placeholder="Company name" /></div>
+                                    <div class="col-md-6"><label for="cSize">Team size</label>
+                                        <select class="form-select" id="cSize" name="size"><option value="">Select…</option><option>1–10</option><option>11–50</option><option>51–200</option><option>200+</option></select></div>
+                                    <div class="col-12"><label for="cMsg">How can we help?</label><textarea class="form-control" id="cMsg" name="message" rows="4" placeholder="Tell us about your team and what you want to achieve"></textarea></div>
+                                    <div class="col-12"><button class="btn-ft btn-ft-primary btn-ft-lg w-100" type="submit"><i class="bi bi-send"></i> Request a demo</button>
+                                        <div class="hint"><i class="bi bi-lock me-1"></i>We&rsquo;ll only use your details to respond to this request.</div></div>
+                                </div>
+                            </form>
+                            <div class="form-ok" id="demoOk" role="status"><div class="big"><i class="bi bi-check2"></i></div><h4 class="fw-bold">Thanks, we&rsquo;ve got your request</h4><p class="text-secondary mb-0">We&rsquo;ll be in touch shortly.</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════ CTA ════════ -->
+    <section class="cta">
+        <div class="container">
+            <h2>Ready to take control of your projects?</h2>
+            <p>Join 515+ teams already using Flowtick to work smarter. Start free, no credit card required.</p>
+            <div class="d-flex gap-3 justify-content-center flex-wrap">
+                <a class="btn-ft btn-ft-white btn-ft-lg" href="#">Start for free <i class="bi bi-arrow-right"></i></a>
+                <a class="btn-ft btn-ft-outline-white btn-ft-lg" href="#pricing">View pricing</a>
+            </div>
+        </div>
+    </section>
+    </main>
+
+    <!-- ════════ FOOTER ════════ -->
+    <footer>
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <img src="../wwwroot/img/Logo/flowtick-flow-white-with-round.svg" width="220" alt="Flowtick" />
+                    <p class="f-desc mt-3">The project management platform that combines power with simplicity. Built for teams who want to move fast without breaking things.</p>
+                    <p class="f-product mt-3">A product of <a href="https://bkinfotech.net" target="_blank" rel="noopener">BK-InfoTech <i class="bi bi-box-arrow-up-right"></i></a></p>
+                    <div class="social mt-3"><a href="#" aria-label="X"><i class="bi bi-twitter-x"></i></a><a href="#" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a><a href="#" aria-label="GitHub"><i class="bi bi-github"></i></a><a href="#" aria-label="YouTube"><i class="bi bi-youtube"></i></a></div>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2"><div class="f-head">Product</div><a href="#features" class="f-link">Features</a><a href="#product" class="f-link">Product tour</a><a href="#pricing" class="f-link">Pricing</a><a href="#" class="f-link">Changelog</a><a href="#" class="f-link">Roadmap</a></div>
+                <div class="col-6 col-md-3 col-lg-2"><div class="f-head">Company</div><a href="#story" class="f-link">Our story</a><a href="#" class="f-link">Blog</a><a href="#" class="f-link">Careers</a><a href="#contact" class="f-link">Contact</a><a href="https://bkinfotech.net" target="_blank" rel="noopener" class="f-link">BK-InfoTech <i class="bi bi-box-arrow-up-right" style="font-size:.7rem"></i></a></div>
+                <div class="col-6 col-md-3 col-lg-2"><div class="f-head">Resources</div><a href="#" class="f-link">Documentation</a><a href="#" class="f-link">API reference</a><a href="#faq" class="f-link">FAQ</a><a href="#" class="f-link">Status</a></div>
+                <div class="col-6 col-md-3 col-lg-2"><div class="f-head">Legal</div><a href="#" class="f-link">Privacy policy</a><a href="#" class="f-link">Terms of service</a><a href="#" class="f-link">Cookie policy</a><a href="#" class="f-link">Security</a></div>
+            </div>
+            <div class="f-bottom"><span>&copy; <span id="year"></span> Flowtick, a product of <a href="https://bkinfotech.net" target="_blank" rel="noopener" class="f-link-inline">BK-InfoTech</a>. All rights reserved.</span><span>Made with <span style="color:var(--primary)">&hearts;</span> for productive teams</span></div>
+        </div>
+    </footer>
+
+    <button class="to-top" id="toTop" aria-label="Back to top"><i class="bi bi-arrow-up"></i></button>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Navbar shadow + back-to-top
+        const nav = document.getElementById('nav'), toTop = document.getElementById('toTop');
+        const onScroll = () => { nav.classList.toggle('scrolled', scrollY > 10); toTop.classList.toggle('show', scrollY > 600); };
+        addEventListener('scroll', onScroll, { passive: true }); onScroll();
+        toTop.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
+
+        // Close mobile menu after clicking a link
+        document.querySelectorAll('#navMenu .nav-link').forEach(l => l.addEventListener('click', () => {
+            const m = document.getElementById('navMenu'); if (m.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(m).hide();
+        }));
+
+        // Scroll-spy for nav
+        const links = [...document.querySelectorAll('#navMenu .nav-link')];
+        const spy = new IntersectionObserver(es => es.forEach(e => {
+            if (e.isIntersecting) links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+        }), { rootMargin: '-45% 0px -50% 0px' });
+        links.forEach(l => { const s = document.querySelector(l.getAttribute('href')); if (s) spy.observe(s); });
+
+        // Product tabs
+        document.querySelectorAll('.tabs-pill button').forEach(b => b.addEventListener('click', () => {
+            document.querySelectorAll('.tabs-pill button').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-selected', 'false'); });
+            document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+            b.classList.add('active'); b.setAttribute('aria-selected', 'true');
+            document.getElementById(b.dataset.pane).classList.add('active');
+        }));
+
+        // Real screenshots: drop board.png / backlog.png / timesheet.png into preview/screens/
+        // and they replace the CSS mock-ups automatically. Missing files are ignored.
+        document.querySelectorAll('[data-shot]').forEach(slot => {
+            const img = new Image(); img.className = 'shot-img'; img.alt = 'Flowtick ' + slot.dataset.shot + ' view';
+            img.onload = () => { slot.replaceChildren(img); };
+            img.src = 'screens/' + slot.dataset.shot + '.png';
+        });
+
+        // Demo request form (front-end only).
+        // TODO: connect to a real endpoint or mailbox before launch; nothing is sent from this preview.
+        document.getElementById('demoForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const f = e.target, email = f.email;
+            const bad = [f.name, email].filter(i => !i.value.trim() || (i === email && !email.checkValidity()));
+            [f.name, email].forEach(i => i.classList.toggle('is-invalid', bad.includes(i)));
+            if (bad.length) { bad[0].focus(); return; }
+            f.style.display = 'none'; document.getElementById('demoOk').style.display = 'block';
+        });
+
+        // Reveal on scroll
+        const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+        document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    </script>
+</body>
+</html>

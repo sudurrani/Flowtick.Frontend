@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flowtick – Project & Task Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --primary-color: #0d9488;
+            --primary-btn-bg: #0d9488;
+            --primary-btn-fore: #fff;
+            --primary-hover: #0f766e;
+            --border-color: #e5e7eb;
+            --dark: #0f172a;
+            --dark2: #1e293b;
+            --muted: #64748b;
+            --light-bg: #f8fafc;
+            --card-bg: #fff;
+            --radius: 14px;
+            --shadow: 0 4px 24px rgba(13,148,136,.10);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0 }
+
+        body {
+            font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+            color: var(--dark);
+            background: #fff;
+            overflow-x: hidden;
+        }
+
+        /* ─── NAV ─── */
+        .navbar {
+            background: #fff;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 0;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 1px 8px rgba(0,0,0,.06);
+        }
+        .navbar-brand { font-weight: 800; font-size: 1.45rem; color: var(--primary-color) !important; letter-spacing: -0.5px; }
+        .navbar-brand span { color: var(--dark) }
+        .nav-link { font-weight: 500; color: var(--dark) !important; font-size: .93rem; padding: .5rem .85rem !important; transition: color .2s }
+        .nav-link:hover { color: var(--primary-color) !important }
+
+        .btn-primary-ft {
+            background: var(--primary-btn-bg);
+            color: var(--primary-btn-fore);
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: .92rem;
+            padding: .5rem 1.25rem;
+            transition: background .2s,transform .15s;
+        }
+        .btn-primary-ft:hover { background: var(--primary-hover); color: #fff; transform: translateY(-1px) }
+
+        .btn-outline-ft {
+            background: transparent;
+            color: var(--primary-color);
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: .92rem;
+            padding: .45rem 1.2rem;
+            transition: all .2s;
+        }
+        .btn-outline-ft:hover { background: var(--primary-color); color: #fff }
+
+        /* ─── HERO ─── */
+        .hero {
+            background: linear-gradient(135deg,#f0fdfa 0%,#ccfbf1 40%,#e0f2fe 100%);
+            padding: 90px 0 70px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -120px;
+            right: -120px;
+            width: 520px;
+            height: 520px;
+            background: radial-gradient(circle,rgba(13,148,136,.13) 0%,transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(13,148,136,.12);
+            color: var(--primary-color);
+            border-radius: 50px;
+            padding: 5px 16px;
+            font-size: .82rem;
+            font-weight: 600;
+            border: 1px solid rgba(13,148,136,.25);
+            margin-bottom: 1.3rem;
+        }
+        .hero h1 { font-size: clamp(2.2rem,5vw,3.6rem); font-weight: 800; line-height: 1.12; letter-spacing: -1.5px; color: var(--dark); }
+        .hero h1 .accent { color: var(--primary-color) }
+        .hero p.lead { color: var(--muted); font-size: 1.13rem; line-height: 1.7; max-width: 560px }
+        .hero-btns { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 2rem }
+        .btn-lg-ft { padding: .75rem 2rem !important; font-size: 1rem !important; border-radius: 10px !important }
+        .hero-stats { display: flex; gap: 2rem; flex-wrap: wrap; margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid rgba(13,148,136,.2); }
+        .hero-stat strong { font-size: 1.4rem; font-weight: 800; color: var(--primary-color) }
+        .hero-stat span { font-size: .82rem; color: var(--muted); display: block; font-weight: 500 }
+
+        /* ─── HERO MOCKUP ─── */
+        .hero-card {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 24px 64px rgba(13,148,136,.18),0 2px 8px rgba(0,0,0,.08);
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+        .hero-card-header { background: linear-gradient(90deg,var(--primary-color),#0891b2); padding: 14px 20px; display: flex; align-items: center; gap: 10px; }
+        .hero-card-header .dots { display: flex; gap: 6px }
+        .hero-card-header .dot { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,.4) }
+        .hero-card-header .dot.red { background: #ff5f57 }
+        .hero-card-header .dot.yellow { background: #febc2e }
+        .hero-card-header .dot.green { background: #28c840 }
+        .hero-card-header span { color: rgba(255,255,255,.9); font-size: .85rem; font-weight: 600; margin-left: 6px }
+
+        .kanban-wrap { padding: 16px; display: grid; grid-template-columns: repeat(4,1fr); gap: 10px }
+        .kanban-col { background: #f8fafc; border-radius: 10px; padding: 10px }
+        .k-col-title { font-size: .72rem; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; margin-bottom: 8px; padding: 0 2px }
+        .k-col-title.todo { color: #64748b }
+        .k-col-title.inprogress { color: #0d9488 }
+        .k-col-title.review { color: #d97706 }
+        .k-col-title.done { color: #16a34a }
+        .k-card { background: #fff; border-radius: 8px; padding: 9px 10px; margin-bottom: 7px; box-shadow: 0 1px 4px rgba(0,0,0,.07); border: 1px solid var(--border-color); font-size: .75rem }
+        .k-card-title { font-weight: 600; color: var(--dark); margin-bottom: 5px; font-size: .78rem }
+        .k-tag { display: inline-block; border-radius: 4px; padding: 2px 7px; font-size: .65rem; font-weight: 600; margin-bottom: 5px }
+        .k-tag.design { background: #e0f2fe; color: #0369a1 }
+        .k-tag.dev { background: #dcfce7; color: #166534 }
+        .k-tag.bug { background: #fee2e2; color: #991b1b }
+        .k-tag.review { background: #fef3c7; color: #92400e }
+        .k-avatar-row { display: flex; gap: -4px; margin-top: 4px }
+        .k-avatar { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; font-size: .55rem; font-weight: 700; display: flex; align-items: center; justify-content: center; color: #fff }
+
+        /* ─── SECTIONS ─── */
+        section { padding: 80px 0 }
+        .section-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(13,148,136,.09);
+            color: var(--primary-color);
+            border-radius: 50px;
+            padding: 4px 14px;
+            font-size: .78rem;
+            font-weight: 700;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            margin-bottom: .9rem;
+        }
+        .section-title { font-size: clamp(1.7rem,3.5vw,2.5rem); font-weight: 800; letter-spacing: -1px; line-height: 1.18; color: var(--dark) }
+        .section-sub { color: var(--muted); font-size: 1rem; line-height: 1.65; max-width: 600px }
+
+        /* ─── STATS ─── */
+        .stats-section { background: var(--primary-color); padding: 56px 0 }
+        .stat-item { text-align: center }
+        .stat-item strong { font-size: clamp(2rem,4vw,2.8rem); font-weight: 800; color: #fff; display: block; letter-spacing: -1px }
+        .stat-item span { color: rgba(255,255,255,.8); font-size: .9rem; font-weight: 500 }
+        .stat-divider { width: 1px; background: rgba(255,255,255,.2); height: 60px; align-self: center }
+
+        /* ─── FEATURES ─── */
+        .features-section { background: var(--light-bg) }
+        .feature-card { background: #fff; border-radius: var(--radius); padding: 28px 26px; border: 1px solid var(--border-color); transition: box-shadow .25s,transform .25s; height: 100%; }
+        .feature-card:hover { box-shadow: var(--shadow); transform: translateY(-4px) }
+        .feature-icon { width: 52px; height: 52px; border-radius: 12px; background: rgba(13,148,136,.1); color: var(--primary-color); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 1.1rem; }
+        .feature-card h5 { font-weight: 700; font-size: 1.05rem; margin-bottom: .5rem }
+        .feature-card p { color: var(--muted); font-size: .9rem; line-height: 1.6; margin: 0 }
+
+        /* ─── HOW IT WORKS ─── */
+        .step-number { width: 44px; height: 44px; border-radius: 50%; background: var(--primary-color); color: #fff; font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .step-connector { width: 2px; background: linear-gradient(var(--primary-color),rgba(13,148,136,.1)); flex: 1; min-height: 36px; margin-left: 21px }
+        .step-card { background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius); padding: 22px 22px }
+        .step-card h5 { font-weight: 700; margin-bottom: .35rem }
+        .step-card p { color: var(--muted); font-size: .9rem; margin: 0 }
+
+        /* ─── PRICING ─── */
+        .pricing-section { background: var(--light-bg) }
+        .price-card { background: #fff; border-radius: var(--radius); padding: 34px 30px; border: 2px solid var(--border-color); height: 100%; transition: box-shadow .25s,transform .25s,border-color .25s; position: relative; }
+        .price-card:hover { box-shadow: var(--shadow); transform: translateY(-4px) }
+        .price-card.popular { border-color: var(--primary-color); box-shadow: 0 8px 32px rgba(13,148,136,.18) }
+        .popular-badge { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: var(--primary-color); color: #fff; border-radius: 50px; padding: 4px 18px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+        .price-name { font-weight: 800; font-size: 1.1rem; color: var(--dark); margin-bottom: .3rem }
+        .price-amount { font-size: 2.4rem; font-weight: 800; color: var(--primary-color); letter-spacing: -1px; line-height: 1 }
+        .price-amount sup { font-size: 1.1rem; vertical-align: super; margin-right: 2px }
+        .price-amount .mo { font-size: .85rem; color: var(--muted); font-weight: 500 }
+        .price-desc { color: var(--muted); font-size: .84rem; margin: .6rem 0 1.3rem }
+        .price-feature { display: flex; align-items: flex-start; gap: 9px; margin-bottom: .55rem; font-size: .88rem; color: var(--dark) }
+        .price-feature i { color: var(--primary-color); font-size: .95rem; flex-shrink: 0; margin-top: 1px }
+        .price-divider { border-color: var(--border-color); margin: 1.3rem 0 }
+
+        /* ─── STORY ─── */
+        .story-section { background: #fff }
+        .story-img { background: linear-gradient(135deg,#f0fdfa,#ccfbf1); border-radius: 20px; padding: 40px 30px; border: 1px solid rgba(13,148,136,.2); display: flex; flex-direction: column; gap: 20px; }
+        .story-quote { background: #fff; border-radius: 12px; padding: 22px; border-left: 4px solid var(--primary-color); box-shadow: 0 2px 12px rgba(13,148,136,.1); font-size: .95rem; color: var(--dark2); line-height: 1.65; font-style: italic; }
+        .story-person { display: flex; align-items: center; gap: 12px; margin-top: 10px }
+        .story-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--primary-color); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 1rem }
+        .story-person-info strong { font-size: .9rem; font-weight: 700; display: block }
+        .story-person-info span { font-size: .78rem; color: var(--muted) }
+        .vision-mission-card { background: var(--light-bg); border-radius: var(--radius); padding: 26px 24px; border: 1px solid var(--border-color); margin-bottom: 1rem; }
+        .vision-mission-card h5 { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 8px; margin-bottom: .5rem; color: var(--primary-color) }
+        .vision-mission-card p { color: var(--dark2); font-size: .92rem; line-height: 1.65; margin: 0 }
+
+        /* ─── TESTIMONIALS ─── */
+        .testimonials-section { background: var(--light-bg) }
+        .testi-card { background: #fff; border-radius: var(--radius); padding: 26px 24px; border: 1px solid var(--border-color); height: 100%; }
+        .stars { color: #f59e0b; font-size: .9rem; margin-bottom: .7rem }
+        .testi-card p { font-size: .92rem; color: var(--dark2); line-height: 1.65; margin-bottom: 1rem; font-style: italic }
+        .testi-author { display: flex; align-items: center; gap: 10px }
+        .testi-av { width: 38px; height: 38px; border-radius: 50%; background: var(--primary-color); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: .85rem; flex-shrink: 0 }
+        .testi-author strong { font-size: .88rem; display: block; font-weight: 700 }
+        .testi-author span { font-size: .78rem; color: var(--muted) }
+
+        /* ─── CTA ─── */
+        .cta-section { background: linear-gradient(135deg,var(--primary-color) 0%,#0891b2 100%); padding: 80px 0; text-align: center; position: relative; overflow: hidden; }
+        .cta-section::before { content: ''; position: absolute; top: -80px; left: -80px; width: 350px; height: 350px; background: rgba(255,255,255,.06); border-radius: 50%; }
+        .cta-section::after { content: ''; position: absolute; bottom: -80px; right: -80px; width: 300px; height: 300px; background: rgba(255,255,255,.06); border-radius: 50%; }
+        .cta-section h2 { font-weight: 800; font-size: clamp(1.8rem,4vw,2.8rem); color: #fff; letter-spacing: -1px; margin-bottom: 1rem }
+        .cta-section p { color: rgba(255,255,255,.85); font-size: 1.05rem; max-width: 520px; margin: 0 auto 2rem }
+        .btn-white { background: #fff; color: var(--primary-color); border: none; border-radius: 10px; font-weight: 700; padding: .75rem 2.2rem; font-size: 1rem; transition: all .2s }
+        .btn-white:hover { background: #f0fdfa; color: var(--primary-hover); transform: translateY(-2px) }
+        .btn-outline-white { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.6); border-radius: 10px; font-weight: 600; padding: .72rem 2rem; font-size: 1rem; transition: all .2s }
+        .btn-outline-white:hover { background: rgba(255,255,255,.15); border-color: #fff; color: #fff }
+
+        /* ─── FOOTER ─── */
+        footer { background: var(--dark); color: #94a3b8; padding: 60px 0 30px }
+        .footer-brand { font-size: 1.4rem; font-weight: 800; color: #fff; margin-bottom: .5rem }
+        .footer-brand span { color: var(--primary-color) }
+        .footer-desc { font-size: .88rem; line-height: 1.6; max-width: 260px; color: #64748b }
+        .footer-heading { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: #fff; margin-bottom: 1rem }
+        .footer-link { display: block; color: #64748b; font-size: .88rem; text-decoration: none; margin-bottom: .45rem; transition: color .2s }
+        .footer-link:hover { color: var(--primary-color) }
+        .footer-bottom { border-top: 1px solid #1e293b; padding-top: 1.5rem; margin-top: 2.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px }
+        .footer-bottom span { font-size: .82rem }
+        .social-links { display: flex; gap: 10px }
+        .social-link { width: 34px; height: 34px; border-radius: 8px; background: #1e293b; color: #94a3b8; display: flex; align-items: center; justify-content: center; font-size: .95rem; text-decoration: none; transition: all .2s }
+        .social-link:hover { background: var(--primary-color); color: #fff }
+
+        /* ─── RESPONSIVE ─── */
+        @media(max-width:768px) {
+            .kanban-wrap { grid-template-columns: repeat(2,1fr) }
+            .hero-stats { gap: 1.3rem }
+            .stat-divider { display: none }
+            section { padding: 56px 0 }
+        }
+        @media(max-width:480px) {
+            .kanban-wrap { grid-template-columns: 1fr 1fr }
+            .hero-btns { flex-direction: column }
+            .hero-btns .btn-lg-ft { width: 100%; text-align: center }
+        }
+
+        /* ─── ANIMATIONS ─── */
+        @keyframes float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+        .hero-card-wrap { animation: float 5s ease-in-out infinite }
+    </style>
+</head>
+<body>
+
+    <!-- ════════════ NAVBAR ════════════ -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container">
+            <a class="navbar-brand" href="#"><img src="../wwwroot/img/Logo/flowtick.svg" width="150" alt="Flowtick"></a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navMenu">
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 py-3 py-lg-0">
+                    <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#how-it-works">How It Works</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#pricing">Pricing</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#story">Our Story</a></li>
+                    <li class="nav-item ms-lg-2"><a class="btn btn-outline-ft" href="#" onclick="return false;">Log In</a></li>
+                    <li class="nav-item ms-lg-2"><a class="btn btn-primary-ft" href="#" onclick="return false;">Get Started Free</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ════════════ HERO ════════════ -->
+    <section class="hero">
+        <div class="container">
+            <div class="row align-items-center g-5">
+                <div class="col-lg-6">
+                    <div class="hero-badge"><i class="bi bi-lightning-charge-fill"></i> Smarter Project Management</div>
+                    <h1>Manage Projects.<br>Move <span class="accent">Faster.</span><br>Together.</h1>
+                    <p class="lead mt-3">Flowtick brings your teams, tasks, and timelines into one beautifully simple workspace. With Kanban, Scrum, custom flows, and real collaboration built right in.</p>
+                    <div class="hero-btns">
+                        <a class="btn btn-primary-ft btn-lg-ft" href="#" onclick="return false;">Start for Free <i class="bi bi-arrow-right ms-1"></i></a>
+                        <a href="#features" class="btn btn-outline-ft btn-lg-ft">See Features</a>
+                    </div>
+                    <div class="hero-stats">
+                        <div class="hero-stat"><strong>515+</strong><span>Teams Worldwide</span></div>
+                        <div class="hero-stat"><strong>99.99%</strong><span>Uptime</span></div>
+                        <div class="hero-stat"><strong>4.9/5</strong><span>Customer Rating</span></div>
+                        <div class="hero-stat"><strong>Free</strong><span>to Start</span></div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="hero-card-wrap">
+                        <div class="hero-card">
+                            <div class="hero-card-header">
+                                <div class="dots">
+                                    <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+                                </div>
+                                <span><i class="bi bi-kanban me-1"></i> Marketing Sprint – Board View</span>
+                            </div>
+                            <div class="kanban-wrap">
+                                <!-- To Do -->
+                                <div class="kanban-col">
+                                    <div class="k-col-title todo">● To Do</div>
+                                    <div class="k-card"><span class="k-tag design">Design</span><div class="k-card-title">Redesign landing page</div><div class="k-avatar-row"><div class="k-avatar" style="background:#0d9488">A</div><div class="k-avatar" style="background:#0891b2">M</div></div></div>
+                                    <div class="k-card"><span class="k-tag dev">Dev</span><div class="k-card-title">API integration</div><div class="k-avatar-row"><div class="k-avatar" style="background:#7c3aed">R</div></div></div>
+                                </div>
+                                <!-- In Progress -->
+                                <div class="kanban-col">
+                                    <div class="k-col-title inprogress">● In Progress</div>
+                                    <div class="k-card"><span class="k-tag dev">Dev</span><div class="k-card-title">Build dashboard UI</div><div class="k-avatar-row"><div class="k-avatar" style="background:#0d9488">S</div><div class="k-avatar" style="background:#ea580c">J</div></div></div>
+                                    <div class="k-card"><span class="k-tag design">Design</span><div class="k-card-title">Mobile wireframes</div><div class="k-avatar-row"><div class="k-avatar" style="background:#0891b2">K</div></div></div>
+                                </div>
+                                <!-- Review -->
+                                <div class="kanban-col">
+                                    <div class="k-col-title review">● Review</div>
+                                    <div class="k-card"><span class="k-tag review">Review</span><div class="k-card-title">Email templates</div><div class="k-avatar-row"><div class="k-avatar" style="background:#d97706">T</div></div></div>
+                                    <div class="k-card"><span class="k-tag bug">Bug</span><div class="k-card-title">Fix auth redirect</div><div class="k-avatar-row"><div class="k-avatar" style="background:#7c3aed">P</div></div></div>
+                                </div>
+                                <!-- Done -->
+                                <div class="kanban-col">
+                                    <div class="k-col-title done">● Done</div>
+                                    <div class="k-card"><span class="k-tag dev">Dev</span><div class="k-card-title">Setup CI/CD pipeline</div><div class="k-avatar-row"><div class="k-avatar" style="background:#16a34a">N</div></div></div>
+                                    <div class="k-card"><span class="k-tag design">Design</span><div class="k-card-title">Brand style guide</div><div class="k-avatar-row"><div class="k-avatar" style="background:#0d9488">A</div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ STATS ════════════ -->
+    <div class="stats-section">
+        <div class="container">
+            <div class="row justify-content-center align-items-center g-4">
+                <div class="col-6 col-md-3"><div class="stat-item"><strong>515+</strong><span>Active Teams</span></div></div>
+                <div class="col-auto d-none d-md-block"><div class="stat-divider"></div></div>
+                <div class="col-6 col-md-3"><div class="stat-item"><strong>3+</strong><span>Projects Completed</span></div></div>
+                <div class="col-auto d-none d-md-block"><div class="stat-divider"></div></div>
+                <div class="col-6 col-md-3"><div class="stat-item"><strong>99.99%</strong><span>Uptime</span></div></div>
+                <div class="col-auto d-none d-md-block"><div class="stat-divider"></div></div>
+                <div class="col-6 col-md-3"><div class="stat-item"><strong>4.9/5</strong><span>Customer Rating</span></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════ FEATURES ════════════ -->
+    <section class="features-section" id="features">
+        <div class="container">
+            <div class="text-center mb-5">
+                <div class="section-label mx-auto"><i class="bi bi-stars"></i> Features</div>
+                <h2 class="section-title">Everything your team needs</h2>
+                <p class="section-sub mx-auto mt-2">From flexible boards to smart task tracking, Flowtick has everything you need to ship faster and collaborate better.</p>
+            </div>
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-kanban"></i></div><h5>Kanban &amp; Scrum Boards</h5><p>Create unlimited boards per project. Use Kanban for continuous workflows or Scrum for sprint-based delivery. Your choice, any time.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-diagram-3"></i></div><h5>Custom Workflow Builder</h5><p>Go beyond the defaults. Define your own stages and transitions to match exactly how your team works, no compromise needed.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-people"></i></div><h5>Team Collaboration</h5><p>Invite unlimited members to any project. Assign roles, mention teammates, and keep everyone aligned in one shared workspace.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-check2-circle"></i></div><h5>Task Management</h5><p>Create, assign, and track tasks with rich descriptions, due dates, file attachments, labels, and priority levels. All in one place.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-bar-chart-line"></i></div><h5>Progress &amp; Analytics</h5><p>Get clear visual reports on team velocity, task completion, and project health. Make data-driven decisions with confidence.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-bell"></i></div><h5>Smart Notifications</h5><p>Stay in the loop without the noise. Get notified only about what matters. Assignments, deadlines, mentions, and status changes.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-folder2-open"></i></div><h5>Unlimited Projects</h5><p>Create as many projects as your work demands. Organize them by team, client, or product line. All cleanly managed in one account.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-shield-check"></i></div><h5>Roles &amp; Permissions</h5><p>Control access at every level. Assign owners, editors, and viewers across projects so your data stays secure and organized.</p></div></div>
+                <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="feature-icon"><i class="bi bi-phone"></i></div><h5>Works on Every Device</h5><p>Fully responsive and optimized for desktop, tablet, and mobile. Manage your work anywhere, the experience never breaks.</p></div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ HOW IT WORKS ════════════ -->
+    <section id="how-it-works">
+        <div class="container">
+            <div class="row align-items-center g-5">
+                <div class="col-lg-5">
+                    <div class="section-label"><i class="bi bi-play-circle"></i> How It Works</div>
+                    <h2 class="section-title">Up and running in minutes</h2>
+                    <p class="section-sub mt-2">No onboarding calls. No lengthy setup. Just sign up and start managing your first project right away.</p>
+                    <a class="btn btn-primary-ft mt-4" href="#" onclick="return false;">Try It Free <i class="bi bi-arrow-right ms-1"></i></a>
+                </div>
+                <div class="col-lg-7">
+                    <div class="d-flex flex-column gap-0">
+                        <div class="d-flex gap-3 align-items-start">
+                            <div class="d-flex flex-column align-items-center"><div class="step-number">1</div><div class="step-connector"></div></div>
+                            <div class="step-card mb-3 flex-grow-1"><h5>Create your workspace</h5><p>Sign up free and set up your organization in seconds. No credit card needed.</p></div>
+                        </div>
+                        <div class="d-flex gap-3 align-items-start">
+                            <div class="d-flex flex-column align-items-center"><div class="step-number">2</div><div class="step-connector"></div></div>
+                            <div class="step-card mb-3 flex-grow-1"><h5>Create a project &amp; choose a board</h5><p>Start a project and pick Kanban, Scrum, or define your own custom workflow from scratch.</p></div>
+                        </div>
+                        <div class="d-flex gap-3 align-items-start">
+                            <div class="d-flex flex-column align-items-center"><div class="step-number">3</div><div class="step-connector"></div></div>
+                            <div class="step-card mb-3 flex-grow-1"><h5>Invite your team</h5><p>Send invites to teammates by email. Assign roles and get everyone working together instantly.</p></div>
+                        </div>
+                        <div class="d-flex gap-3 align-items-start">
+                            <div class="d-flex flex-column align-items-center"><div class="step-number">4</div></div>
+                            <div class="step-card flex-grow-1"><h5>Create tasks &amp; ship faster</h5><p>Add tasks, assign them, set priorities and due dates, then track everything in real time as work gets done.</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ PRICING ════════════ -->
+    <section class="pricing-section" id="pricing">
+        <div class="container">
+            <div class="text-center mb-5">
+                <div class="section-label mx-auto"><i class="bi bi-tag"></i> Pricing</div>
+                <h2 class="section-title">Simple, honest pricing</h2>
+                <p class="section-sub mx-auto mt-2">All plans include unlimited projects, unlimited boards, and unlimited members. You only pay for storage and premium support.</p>
+            </div>
+            <div class="row g-4 justify-content-center">
+                <!-- Personal -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="price-card">
+                        <div class="price-name">Personal</div>
+                        <div class="price-amount"><sup>$</sup>0<span class="mo">/month</span></div>
+                        <div class="price-desc">Perfect for freelancers and solo builders</div>
+                        <hr class="price-divider" />
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited projects</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited members</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Custom workflows</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>5 GB storage</div>
+                        <div class="price-feature text-muted"><i class="bi bi-dash-circle" style="color:#cbd5e1"></i>Priority support</div>
+                        <a class="btn btn-outline-ft w-100 mt-4" href="#" onclick="return false;">Get Started Free</a>
+                    </div>
+                </div>
+                <!-- Starter -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="price-card">
+                        <div class="price-name">Starter</div>
+                        <div class="price-amount"><sup>$</sup>12<span class="mo">/month</span></div>
+                        <div class="price-desc">Great for small teams picking up pace</div>
+                        <hr class="price-divider" />
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited projects</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited members</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Custom workflows</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>50 GB storage</div>
+                        <div class="price-feature text-muted"><i class="bi bi-dash-circle" style="color:#cbd5e1"></i>Priority support</div>
+                        <a class="btn btn-outline-ft w-100 mt-4" href="#" onclick="return false;">Start Starter</a>
+                    </div>
+                </div>
+                <!-- Professional (Popular) -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="price-card popular">
+                        <div class="popular-badge"><i class="bi bi-star-fill me-1"></i> Most Popular</div>
+                        <div class="price-name">Professional</div>
+                        <div class="price-amount"><sup>$</sup>29<span class="mo">/month</span></div>
+                        <div class="price-desc">Built for growing teams that need more power</div>
+                        <hr class="price-divider" />
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited projects</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited members</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Custom workflows</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>500 GB storage</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>24/7 Priority support</div>
+                        <a class="btn btn-primary-ft w-100 mt-4" href="#" onclick="return false;">Go Professional</a>
+                    </div>
+                </div>
+                <!-- Custom -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="price-card">
+                        <div class="price-name">Custom</div>
+                        <div class="price-amount" style="font-size:1.8rem">Let's Talk</div>
+                        <div class="price-desc">For enterprises with specific needs and scale</div>
+                        <hr class="price-divider" />
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited projects</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited members</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Kanban &amp; Scrum boards</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Custom workflows</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Unlimited storage</div>
+                        <div class="price-feature"><i class="bi bi-check-circle-fill"></i>Dedicated account manager</div>
+                        <a class="btn btn-outline-ft w-100 mt-4" href="#" onclick="return false;">Contact Sales</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ OUR STORY ════════════ -->
+    <section class="story-section" id="story">
+        <div class="container">
+            <div class="row align-items-center g-5">
+                <div class="col-lg-6 order-lg-2">
+                    <div class="section-label"><i class="bi bi-heart"></i> Our Story</div>
+                    <h2 class="section-title">Built out of frustration. Refined with purpose.</h2>
+                    <p class="mt-3" style="color:var(--dark2);font-size:.97rem;line-height:1.75">In 2023, our founders had enough. After years of switching between bloated, confusing tools just to keep projects on track, they decided to stop complaining and start building.</p>
+                    <p class="mt-2" style="color:var(--dark2);font-size:.97rem;line-height:1.75">The idea was simple: a project management tool that is genuinely easy to use, but doesn't cut corners on features. No fluff, no learning curve just a workspace that works.</p>
+                    <p class="mt-2" style="color:var(--dark2);font-size:.97rem;line-height:1.75">That idea became Flowtick. Today, over 50,000 teams around the world trust it to plan smarter, work faster, and collaborate without the chaos.</p>
+                    <div class="row g-3 mt-2">
+                        <div class="col-md-6"><div class="vision-mission-card"><h5><i class="bi bi-eye"></i> Our Vision</h5><p>A world where every team, big or small has the tools to do their best work without fighting the software they use every day.</p></div></div>
+                        <div class="col-md-6"><div class="vision-mission-card"><h5><i class="bi bi-bullseye"></i> Our Mission</h5><p>To make powerful project management accessible to everyone by combining simplicity and flexibility in one unified platform.</p></div></div>
+                    </div>
+                </div>
+                <div class="col-lg-6 order-lg-1">
+                    <div class="story-img">
+                        <div class="story-quote">
+                            "We were tired of tools that made simple things complicated. We built Flowtick because we needed it ourselves and it turns out, so did everyone else."
+                            <div class="story-person">
+                                <div class="story-avatar">SU</div>
+                                <div class="story-person-info"><strong>Shahid Ullah</strong><span>Co-founder &amp; CEO, Flowtick</span></div>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-6"><div style="background:#fff;border-radius:12px;padding:18px;border:1px solid var(--border-color);text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--primary-color)">2023</div><div style="font-size:.8rem;color:var(--muted);font-weight:500">Founded</div></div></div>
+                            <div class="col-6"><div style="background:#fff;border-radius:12px;padding:18px;border:1px solid var(--border-color);text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--primary-color)">515+</div><div style="font-size:.8rem;color:var(--muted);font-weight:500">Teams Globally</div></div></div>
+                            <div class="col-6"><div style="background:#fff;border-radius:12px;padding:18px;border:1px solid var(--border-color);text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--primary-color)">4.9★</div><div style="font-size:.8rem;color:var(--muted);font-weight:500">Avg. Rating</div></div></div>
+                            <div class="col-6"><div style="background:#fff;border-radius:12px;padding:18px;border:1px solid var(--border-color);text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--primary-color)">99.99%</div><div style="font-size:.8rem;color:var(--muted);font-weight:500">Uptime SLA</div></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ TESTIMONIALS ════════════ -->
+    <section class="testimonials-section">
+        <div class="container">
+            <div class="text-center mb-5">
+                <div class="section-label mx-auto"><i class="bi bi-chat-quote"></i> Testimonials</div>
+                <h2 class="section-title">Loved by teams everywhere</h2>
+                <p class="section-sub mx-auto mt-2">Don't just take our word for it. Here's what real Flowtick users have to say.</p>
+            </div>
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4">
+                    <div class="testi-card">
+                        <div class="stars">★★★★★</div>
+                        <p>"Flowtick replaced three different tools for us. Our team went from chaotic email threads to clean, focused sprints in under a week."</p>
+                        <div class="testi-author"><div class="testi-av">AU</div><div><strong>Aman Ullah Aman</strong><span>Engineering Manager, Tech4Tech</span></div></div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="testi-card">
+                        <div class="stars">★★★★★</div>
+                        <p>"The custom workflow feature is a game changer. We built a flow that matches our exact process no workarounds, no hacks."</p>
+                        <div class="testi-author"><div class="testi-av" style="background:#7c3aed">NK</div><div><strong>Nauman Khan</strong><span>Product Lead, Mind-Change Startup</span></div></div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="testi-card">
+                        <div class="stars">★★★★★</div>
+                        <p>"The free plan alone is better than most paid tools. We started there and upgraded because we wanted to, not because we were forced."</p>
+                        <div class="testi-author"><div class="testi-av" style="background:#ea580c">AR</div><div><strong>Ali Raza</strong><span>Founder, Fintech Startup</span></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ CTA ════════════ -->
+    <section class="cta-section">
+        <div class="container position-relative" style="z-index:1">
+            <h2>Ready to take control of your projects?</h2>
+            <p>Join over 515+ teams already using Flowtick to work smarter. Start free no credit card required.</p>
+            <div class="d-flex gap-3 justify-content-center flex-wrap">
+                <a class="btn btn-white" href="#" onclick="return false;">Start for Free <i class="bi bi-arrow-right ms-1"></i></a>
+                <a href="#pricing" class="btn btn-outline-white">View Pricing</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ════════════ FOOTER ════════════ -->
+    <footer>
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <div class="footer-brand"><img src="../wwwroot/img/Logo/flowtick-flow-white-with-round.svg" width="220" alt="Flowtick" /></div>
+                    <p class="footer-desc mt-2">The project management platform that combines power with simplicity. Built for teams who want to move fast without breaking things.</p>
+                    <div class="social-links mt-3">
+                        <a href="#" class="social-link"><i class="bi bi-twitter-x"></i></a>
+                        <a href="#" class="social-link"><i class="bi bi-linkedin"></i></a>
+                        <a href="#" class="social-link"><i class="bi bi-github"></i></a>
+                        <a href="#" class="social-link"><i class="bi bi-youtube"></i></a>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <div class="footer-heading">Product</div>
+                    <a href="#features" class="footer-link">Features</a>
+                    <a href="#pricing" class="footer-link">Pricing</a>
+                    <a href="#" class="footer-link">Changelog</a>
+                    <a href="#" class="footer-link">Roadmap</a>
+                    <a href="#" class="footer-link">Integrations</a>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <div class="footer-heading">Company</div>
+                    <a href="#story" class="footer-link">Our Story</a>
+                    <a href="#" class="footer-link">Blog</a>
+                    <a href="#" class="footer-link">Careers</a>
+                    <a href="#" class="footer-link">Press</a>
+                    <a href="#" class="footer-link">Contact</a>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <div class="footer-heading">Resources</div>
+                    <a href="#" class="footer-link">Documentation</a>
+                    <a href="#" class="footer-link">API Reference</a>
+                    <a href="#" class="footer-link">Community</a>
+                    <a href="#" class="footer-link">Templates</a>
+                    <a href="#" class="footer-link">Status Page</a>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <div class="footer-heading">Legal</div>
+                    <a href="#" class="footer-link">Privacy Policy</a>
+                    <a href="#" class="footer-link">Terms of Service</a>
+                    <a href="#" class="footer-link">Cookie Policy</a>
+                    <a href="#" class="footer-link">Security</a>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <span>© <span id="year"></span> Flowtick. All rights reserved.</span>
+                <span style="font-size:.82rem;color:#475569">Made with <span style="color:var(--primary-color)">♥</span> for productive teams</span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('year').textContent = new Date().getFullYear();
+        // Smooth scroll
+        document.querySelectorAll('a[href^="#"]').forEach(a => {
+            a.addEventListener('click', e => {
+                const href = a.getAttribute('href');
+                if (href.length < 2) return;
+                const target = document.querySelector(href);
+                if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+            });
+        });
+        // Navbar shadow on scroll
+        window.addEventListener('scroll', () => {
+            document.querySelector('.navbar').style.boxShadow =
+                window.scrollY > 20 ? '0 2px 20px rgba(0,0,0,.10)' : '0 1px 8px rgba(0,0,0,.06)';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+/* Developer pages index. Not part of the product. Colours come from tokens.css. */
+.pi { max-width: 980px; margin: 0 auto; padding: 28px 18px 48px; font-size: 0.8125rem; line-height: 1.45; color: var(--ft-ink); }
+.pi-head h1 { margin: 0 0 4px; font-size: 1.125rem; font-weight: 700; }
+.pi-head p { margin: 0 0 20px; color: var(--ft-muted); }
+.pi-group { margin-bottom: 22px; padding: 14px 16px; border: 1px solid var(--ft-line); border-radius: 10px; background: #fff; overflow-x: auto; overflow-y: hidden; }
+.pi-group h2 { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 700; }
+.pi-table { width: 100%; border-collapse: collapse; }
+.pi-table th { padding: 0 8px 6px; border-bottom: 1px solid #eef2f6; color: var(--ft-muted); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.05em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.pi-table td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.pi-table tbody tr:last-child td { border-bottom: 0; }
+.pi-table a { color: var(--ft-primary); font-weight: 600; text-decoration: none; }
+.pi-table a:hover { text-decoration: underline; }
+.pi-table code { color: var(--ft-ink-2); font-family: var(--ft-mono); font-size: 0.6875rem; overflow-wrap: anywhere; }
+.pi-note { color: var(--ft-muted); font-size: 0.6875rem; }
+.pi-muted { color: var(--ft-muted); }
+.pi-status { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.625rem; font-weight: 600; white-space: nowrap; }
+.pi-status.is-done { background: #dcfce7; color: #166534; }
+.pi-status.is-design { background: var(--ft-primary-50); color: var(--ft-primary-600); }
+.pi-status.is-soon { background: #f1f5f9; color: #475569; }

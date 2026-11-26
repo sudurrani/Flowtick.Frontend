@@ -1,0 +1,33 @@
+/* Profile (User/Profile). Compact type scale; colours come from tokens.css.
+   Scoped under .pf or prefixed pf-. Uses the shared Card. */
+.pf { display: flex; flex-direction: column; gap: 14px; max-width: 640px; margin: 0 auto; padding: 18px; font-size: 0.75rem; line-height: 1.45; color: var(--ft-ink); }
+.pf h1 { margin: 0; text-wrap: initial; }
+.pf-heading { font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; }
+
+.pf-who { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #eef2f6; }
+.pf-who .ui-avatar { font-size: 1.25rem; }
+.pf-who__name { font-size: 0.9375rem; font-weight: 600; }
+.pf-who__sub { color: var(--ft-muted); }
+
+.pf-field { margin-bottom: 16px; }
+.pf-field > label, .pf-label { display: block; margin-bottom: 4px; font-size: 0.71875rem; font-weight: 600; color: var(--ft-ink-2); }
+.pf .form-control { height: 32px; border-radius: 3px; font-size: 0.75rem; }
+.pf .form-control:focus { border-color: var(--ft-primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }
+.pf-locked { position: relative; }
+.pf-locked .form-control { padding-right: 30px; background: var(--ft-bg-soft); color: var(--ft-muted); }
+.pf-locked i { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: var(--ft-muted); }
+.pf-hint { margin: 4px 0 0; color: var(--ft-muted); font-size: 0.6875rem; }
+.pf-error { margin: 4px 0 0; color: #b91c1c; font-size: 0.6875rem; }
+
+.pf-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.pf-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-swatch { width: 24px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 2px solid #fff; border-radius: 50%; color: #fff; font-size: 0.75rem; box-shadow: 0 0 0 1px var(--ft-line); transition: transform 0.12s; }
+.pf-swatch:hover { transform: scale(1.12); }
+.pf-swatch.is-on { box-shadow: 0 0 0 2px var(--ft-primary); }
+.pf-custom { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 3px 8px 3px 4px; border: 1px solid var(--ft-line); border-radius: 3px; cursor: pointer; font-weight: 500; }
+.pf-custom:hover { border-color: var(--ft-primary-100); background: var(--ft-bg-soft); }
+.pf-custom input { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pf-custom__code { font-family: var(--ft-mono); font-size: 0.6875rem; color: var(--ft-ink-2); }
+
+.pf-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid #eef2f6; }
+.pf-actions .btn { height: 28px; padding: 0 12px; font-size: 0.75rem; font-weight: 500; }

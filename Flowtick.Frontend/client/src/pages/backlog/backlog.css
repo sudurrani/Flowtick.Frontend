@@ -1,0 +1,130 @@
+/* Backlog page (Project/Backlog). Compact type scale (10-13px) like the rest of the app; colour
+   from tokens.css. Reuses the board's toolbar and task panel styles. Prefixed bl-. */
+.bl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ft-ink);
+  font-variant-numeric: tabular-nums;
+}
+.bl h1, .bl h2, .bl h3 { margin: 0; text-wrap: initial; }
+.bl-toolbar { position: sticky; top: 0; z-index: 5; }
+.bl-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 28px; }
+
+/* ---------- panels (sprints and the backlog) ---------- */
+.bl-panel {
+  --tone: #475569;
+  --tone-bg: #f1f5f9;
+  overflow: hidden;
+  border: 1px solid var(--ft-line);
+  border-left: 3px solid var(--tone);
+  border-radius: 10px;
+  background: #fff;
+  transition: box-shadow 0.15s, background 0.15s;
+}
+.bl-panel.is-active { --tone: var(--ft-primary); --tone-bg: var(--ft-primary-50); }
+.bl-panel.is-planned { --tone: #4f46e5; --tone-bg: #eef2ff; }
+.bl-panel.is-completed { --tone: #059669; --tone-bg: #ecfdf5; }
+.bl-panel.is-over { background: var(--ft-primary-50); box-shadow: 0 0 0 2px var(--ft-primary); }
+
+.bl-panel__head { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.bl-panel__toggle { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; padding: 10px 12px; border: 0; background: none; font: inherit; text-align: left; transition: background 0.15s; }
+.bl-panel__toggle:hover { background: var(--ft-bg-soft); }
+.bl-panel__chev { font-size: 0.7rem; color: var(--ft-muted); transition: transform 0.15s; }
+.bl-panel__chev.is-open { transform: rotate(90deg); }
+.bl-panel__name { font-size: 0.8125rem; font-weight: 700; color: var(--tone); }
+.bl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; background: #f1f5f9; color: var(--ft-muted); font-size: 0.6875rem; font-weight: 500; white-space: nowrap; }
+.bl-chip i { font-size: 0.6875rem; }
+.bl-chip--state { background: var(--tone-bg); color: var(--tone); font-weight: 600; }
+.bl-chip--state .bd-dot { width: 6px; height: 6px; background: var(--tone); }
+.bl-panel__actions { display: flex; flex-shrink: 0; align-items: center; gap: 6px; }
+
+.bl-act { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 1px solid var(--ft-line); border-radius: 6px; background: #fff; color: var(--ft-ink-2); font: inherit; font-size: 0.71875rem; font-weight: 600; white-space: nowrap; transition: background 0.15s, border-color 0.15s; }
+.bl-act:hover:not(:disabled) { background: var(--ft-bg-soft); }
+.bl-act.is-start { border-color: var(--ft-primary); color: var(--ft-primary); }
+.bl-act.is-start:hover:not(:disabled) { background: var(--ft-primary-50); }
+.bl-act.is-complete { border-color: #059669; color: #047857; }
+.bl-act.is-complete:hover:not(:disabled) { background: #ecfdf5; }
+.bl-act:disabled { opacity: 0.6; cursor: not-allowed; }
+.bl-act[aria-expanded='true'] { background: var(--ft-bg-soft); }
+
+.bl-panel__body { border-top: 1px solid #eef2f6; }
+.bl-banner { margin: 0; padding: 8px 14px; border-bottom: 1px solid #d1fae5; background: #ecfdf5; color: #047857; }
+.bl-banner i { margin-right: 4px; }
+.bl-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 10px 14px 0; color: var(--ft-muted); }
+.bl-meta i { margin-right: 4px; }
+
+.bl-stats { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 6px; }
+.bl-stats__row { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.bl-stat { display: flex; align-items: center; gap: 6px; }
+.bl-stat > i { color: var(--tone); font-size: 0.8125rem; }
+.bl-stat__label { color: var(--ft-muted); }
+.bl-stat__value { font-weight: 600; }
+.bl-progress { display: flex; align-items: center; gap: 10px; }
+.bl-progress__label { min-width: 78px; color: var(--ft-muted); }
+.bl-progress .ui-progress { flex: 1; margin: 0; }
+.bl-progress .ui-progress__bar { background: var(--tone); }
+.bl-progress__pct { min-width: 32px; text-align: right; font-weight: 600; color: var(--tone); }
+.bl-workload { display: flex; flex-direction: column; gap: 6px; }
+.bl-workload__title { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ft-muted); }
+.bl-workload__item { display: grid; grid-template-columns: 20px 130px 1fr 60px; align-items: center; gap: 8px; }
+.bl-workload__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-workload__bar { height: 4px; overflow: hidden; border-radius: 4px; background: var(--ft-line); }
+.bl-workload__bar > div { height: 100%; border-radius: 4px; background: var(--tone); }
+.bl-workload__count { text-align: right; color: var(--ft-muted); }
+
+/* ---------- task table ---------- */
+/* Horizontal scroll only on narrow screens. The wrapper has no fixed height, so it must never scroll
+   vertically: overflow-x alone would turn overflow-y into "auto" and show a scrollbar in every card
+   for a stray pixel. position: relative keeps the 1px .visually-hidden labels inside it. */
+.bl-tablewrap { position: relative; margin-top: 6px; overflow-x: auto; overflow-y: hidden; }
+.bl-table th { padding: 6px 12px; background: var(--ft-bg-soft); border-top: 1px solid #eef2f6; }
+.bl-table td { padding: 7px 12px; }
+.bl-table th:first-child, .bl-table td:first-child { width: 42%; }
+.bl-row { cursor: pointer; }
+.bl-row.can-drag { cursor: grab; }
+.bl-row.is-dragging { opacity: 0.35; }
+.bl-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bl-open { min-width: 0; padding: 0; overflow: hidden; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.bl-open:hover { color: var(--ft-primary); }
+.bl-epic { flex-shrink: 1; min-width: 0; }
+.bl-prio { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.bl-person { display: inline-flex; align-items: center; gap: 8px; }
+.bl-person-pick .ui-person__btn { display: inline-flex; align-items: center; gap: 8px; padding: 2px 8px 2px 3px; border-radius: 6px; font-size: 0.75rem; line-height: 1.4; transition: background 0.15s; }
+.bl-person-pick .ui-person__btn:hover { background: rgba(15, 23, 42, 0.06); }
+.bl-status { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 999px; background: #f1f5f9; color: var(--ft-ink-2); font-weight: 500; white-space: nowrap; }
+.bl-move .ui-select__btn { min-width: 130px; }
+.bl-empty { margin: 0; padding: 18px 14px; color: var(--ft-muted); text-align: center; }
+
+/* ---------- add row, groups, drag preview ---------- */
+.bl-addline { display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 14px; border: 0; border-top: 1px solid #eef2f6; background: none; color: var(--ft-muted); font: inherit; font-weight: 500; text-align: left; transition: background 0.15s, color 0.15s; }
+.bl-addline:hover { background: var(--ft-bg-soft); color: var(--ft-primary); }
+.bl-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid #eef2f6; background: var(--ft-bg-soft); }
+.bl-add__type .ui-select__btn { min-width: 110px; height: 28px; font-size: 0.75rem; }
+.bl-add__input { flex: 1; min-width: 200px; height: 28px; padding: 0 10px; border: 1px solid var(--ft-line); border-radius: 3px; background: #fff; font: inherit; }
+.bl-add__input:focus { outline: none; border-color: var(--ft-primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }
+.bl-add__input.is-invalid { border-color: #dc2626; }
+.bl-group__toggle { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border: 0; background: none; color: var(--ft-ink-2); font: inherit; font-weight: 600; }
+.bl-group__list { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.bl-nosprint { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #fff; }
+.bl-nosprint > i { font-size: 1.4rem; color: var(--ft-primary); }
+.bl-nosprint div { display: flex; flex: 1; flex-direction: column; }
+.bl-nosprint span { color: var(--ft-muted); }
+.bl-dragrow { display: flex; align-items: center; gap: 8px; max-width: 420px; padding: 8px 12px; border: 1px solid var(--ft-primary); border-radius: 8px; background: #fff; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25); font-size: 0.75rem; }
+
+/* ---------- smaller screens ---------- */
+@media (max-width: 767.98px) {
+  .bl-col-prio, .bl-col-status { display: none; }
+  .bl-table th:first-child, .bl-table td:first-child { width: auto; }
+  .bl-workload__item { grid-template-columns: 20px 90px 1fr 56px; }
+}
+@media (max-width: 575.98px) {
+  .bl-body { padding: 12px; }
+  .bl-person__name { display: none; }
+  .bl-move .ui-select__btn { min-width: 110px; }
+  .bl-panel__head { flex-wrap: wrap; padding: 0 12px 8px; }
+  .bl-panel__toggle { flex-basis: 100%; }
+}

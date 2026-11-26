@@ -1,0 +1,24 @@
+/* Activity feed (comments, history, work log). Shared by the task side panel and the task page. */
+.act { margin-bottom: 22px; }
+.act__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.act__title { margin: 0; font-size: 0.8125rem; font-weight: 700; }
+.act__empty { margin: 0; color: var(--ft-muted); }
+.act__feed { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.act__feed > li { display: flex; gap: 10px; }
+.act__main { flex: 1; min-width: 0; }
+.act__who { font-size: 0.75rem; }
+.act__who span { margin-left: 6px; color: var(--ft-muted); }
+.act__body { margin-top: 3px; padding: 7px 10px; border: 1px solid var(--ft-line); border-radius: 8px; background: #fff; line-height: 1.55; color: var(--ft-ink-2); }
+.act__note { margin: 2px 0 0; line-height: 1.5; color: var(--ft-ink-2); }
+.act__changes { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 0; padding: 0; list-style: none; }
+.act__changes li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.75rem; }
+.act__field { color: var(--ft-muted); }
+.act__field::after { content: ':'; }
+.act__from { padding: 0 6px; border-radius: 4px; background: #f1f5f9; color: var(--ft-muted); text-decoration: line-through; }
+.act__to { padding: 0 6px; border-radius: 4px; background: var(--ft-primary-50); color: var(--ft-primary-600); font-weight: 600; }
+.act__changes i { font-size: 0.7rem; color: var(--ft-faint); }
+.act__total { margin: 12px 0 0; font-weight: 600; }
+.act__composer { display: flex; gap: 10px; margin-top: 16px; }
+.act__box { flex: 1; min-width: 0; }
+.act__box .form-control { border-radius: 3px; font-size: 0.8125rem; }
+.act__box .form-control:focus { border-color: var(--ft-primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }

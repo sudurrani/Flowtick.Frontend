@@ -1,0 +1,70 @@
+/* My tasks. Compact type scale (10-13px); colours come from tokens.css. Scoped under .mt / mt-.
+   Reuses the shared Card, .ui-table, FilterDropdown, SearchSelect and the board's toolbar and task-row classes. */
+.mt { display: flex; flex-direction: column; gap: 12px; padding: 18px; font-size: 0.75rem; line-height: 1.45; color: var(--ft-ink); font-variant-numeric: tabular-nums; }
+.mt h1 { margin: 0; text-wrap: initial; }
+.mt ul { list-style: none; margin: 0; padding: 0; }
+
+.mt-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.mt-bar__title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.mt-bar__heading { font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; }
+.mt-bar__scope { font-size: 0.71875rem; color: var(--ft-muted); }
+
+/* ---------- summary tiles (click to narrow the list) ---------- */
+.mt-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.mt-tile { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 12px; border: 1px solid var(--ft-line); border-radius: 10px; background: #fff; color: inherit; font: inherit; text-align: left; transition: border-color 0.15s, background 0.15s; }
+button.mt-tile:hover { border-color: var(--ft-primary-100); background: var(--ft-bg-soft); }
+.mt-tile.is-active { border-color: var(--ft-primary); background: var(--ft-primary-50); }
+.mt-tile--static { padding: 10px 12px; border: 1px solid var(--ft-line); border-radius: 10px; background: #fff; }
+.mt-tile__label { font-size: 0.65625rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ft-muted); }
+.mt-tile__value { font-size: 1.25rem; font-weight: 700; line-height: 1.25; color: var(--ft-ink); }
+.mt-tile__value small { font-size: 0.75rem; font-weight: 500; color: var(--ft-muted); }
+.mt-tile.is-alert .mt-tile__value { color: #dc2626; }
+.mt-tile__note { font-size: 0.6875rem; color: var(--ft-muted); }
+
+/* ---------- tabs and filters ---------- */
+.mt-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.mt-showdone { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ft-ink-2); cursor: pointer; }
+.mt-toolbar { padding: 8px 12px; border: 1px solid var(--ft-line); border-radius: 10px; }
+.mt-search { position: relative; display: inline-flex; align-items: center; }
+.mt-search i { position: absolute; left: 8px; color: var(--ft-muted); font-size: 0.75rem; pointer-events: none; }
+.mt-search input { width: 190px; height: 28px; padding: 0 8px 0 26px; border: 1px solid var(--ft-line); border-radius: 6px; background: #fff; color: var(--ft-ink); font: inherit; font-size: 0.75rem; }
+.mt-search input:focus { outline: none; border-color: var(--ft-primary); box-shadow: 0 0 0 2px var(--ft-primary-100); }
+.mt-group { display: inline-flex; align-items: center; gap: 6px; }
+.mt-group__label { color: var(--ft-muted); font-size: 0.71875rem; }
+.mt-group__select .ui-select__btn { min-width: 118px; height: 28px; font-size: 0.75rem; }
+
+/* ---------- list ---------- */
+.mt-count { color: var(--ft-muted); font-size: 0.71875rem; }
+/* overflow-y must be set next to overflow-x, or the wrapper scrolls vertically too (see README) */
+.mt-wrap { overflow-x: auto; overflow-y: hidden; margin: 0 -16px; padding: 0 16px; }
+.mt-table th:first-child, .mt-table td:first-child { width: 42%; }
+.mt-table td { padding: 7px 8px; }
+.mt-row { cursor: pointer; }
+.mt-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mt-num { text-align: right !important; white-space: nowrap; }
+.mt-num.is-over { color: #b45309; font-weight: 600; }
+.mt-none { color: #94a3b8; }
+.mt-sprint { color: var(--ft-ink-2); white-space: nowrap; }
+.mt-sprint.is-none { color: #94a3b8; }
+.mt-due { white-space: nowrap; }
+.mt-due small { margin-left: 6px; color: var(--ft-muted); font-size: 0.6875rem; }
+.mt-due .is-late { color: #dc2626; font-weight: 600; }
+.mt-due .is-late small { color: #dc2626; font-weight: 500; }
+.mt-statuscell { display: flex; align-items: center; gap: 8px; }
+.mt-status .ui-select__btn { min-width: 118px; }
+
+/* group header rows: .ui-table th is small uppercase muted, so reset it here */
+.mt-table tr.mt-grouprow th { padding: 8px 8px 6px; border-bottom: 1px solid var(--ft-line); background: var(--ft-bg-soft); color: var(--ft-ink); font-size: 0.71875rem; letter-spacing: 0; text-transform: none; text-align: left; }
+.mt-grouprow .bd-dot { margin-right: 8px; }
+.mt-grouprow__label { font-weight: 600; }
+.mt-grouprow__label.is-alert { color: #dc2626; }
+.mt-grouprow__count { margin-left: 8px; padding: 0 7px; border-radius: 8px; background: #fff; border: 1px solid var(--ft-line); color: var(--ft-muted); font-size: 0.65625rem; font-weight: 600; }
+
+.mt-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; text-align: center; color: var(--ft-muted); }
+.mt-empty i { font-size: 1.6rem; color: var(--ft-primary); }
+.mt-empty p { margin: 0; }
+
+@media (max-width: 900px) {
+  .mt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mt-table th:first-child, .mt-table td:first-child { width: auto; }
+}

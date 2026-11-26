@@ -1,0 +1,17 @@
+/* Formatting for rich text: inside the editor (.rte__prose) and in read-only views (.rt). */
+/* Content, in the editor and in read-only views. */
+.rte__prose, .rt { overflow-wrap: anywhere; }
+.rte__prose h2, .rt h2 { margin: 14px 0 6px; font-size: 1rem; font-weight: 700; color: var(--ft-ink); }
+.rte__prose h3, .rt h3 { margin: 12px 0 4px; font-size: 0.875rem; font-weight: 700; color: var(--ft-ink); }
+.rte__prose h1, .rt h1 { margin: 14px 0 6px; font-size: 1.125rem; font-weight: 700; color: var(--ft-ink); }
+.rte__prose p, .rt p { margin: 0 0 8px; }
+.rte__prose ul, .rte__prose ol, .rt ul, .rt ol { margin: 0 0 8px; padding-left: 22px; }
+.rte__prose blockquote, .rt blockquote { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 3px solid var(--ft-primary-100); color: var(--ft-muted); }
+.rte__prose code, .rt code { padding: 1px 5px; border-radius: 4px; background: #f1f5f9; font-family: var(--ft-mono); font-size: 0.75rem; color: #0f172a; }
+.rte__prose pre, .rt pre { margin: 0 0 8px; padding: 10px 12px; overflow-x: auto; border-radius: 6px; background: #0f172a; color: #e2e8f0; }
+.rte__prose pre code, .rt pre code { padding: 0; background: none; color: inherit; }
+.rte__prose a, .rt a { color: var(--ft-primary); text-decoration: underline; text-underline-offset: 2px; }
+.rte__prose hr, .rt hr { margin: 12px 0; border-color: var(--ft-line); }
+.rte__prose img, .rt img { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--ft-line); border-radius: 6px; }
+.rte__prose img.ProseMirror-selectednode { outline: 2px solid var(--ft-primary); outline-offset: 2px; }
+.rt > *:last-child { margin-bottom: 0; }

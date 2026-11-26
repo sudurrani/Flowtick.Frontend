@@ -1,0 +1,27 @@
+/* Rich-text editor (TipTap) and the read-only rich text shown on the task page. Prefixed rte-. */
+.rte { border: 1px solid var(--ft-line); border-radius: 3px; background: #fff; transition: border-color 0.15s, box-shadow 0.15s; }
+.rte:focus-within { border-color: var(--ft-primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }
+
+.rte__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 34px; padding: 3px 6px; border-bottom: 1px solid var(--ft-line); border-radius: 3px 3px 0 0; background: var(--ft-bg-soft); }
+.rte__btn { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ft-ink-2); font-size: 0.875rem; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.rte__btn:hover:not(:disabled) { background: var(--ft-primary-50); color: var(--ft-primary-600); }
+.rte__btn.is-on { background: var(--ft-primary-50); color: var(--ft-primary); box-shadow: inset 0 0 0 1px var(--ft-primary-100); }
+.rte__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.rte__btn:focus-within { outline: 2px solid var(--ft-primary); outline-offset: 1px; }
+.rte__sep { width: 1px; height: 16px; margin: 0 4px; background: var(--ft-line); }
+.rte__spacer { flex: 1; }
+
+.rte__link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ft-line); background: #fff; }
+.rte__link > i { color: var(--ft-muted); }
+.rte__link input { flex: 1; min-width: 180px; height: 26px; padding: 0 8px; border: 1px solid var(--ft-line); border-radius: 3px; font: inherit; font-size: 0.75rem; }
+.rte__link input:focus { outline: none; border-color: var(--ft-primary); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }
+
+.rte__content { padding: 0; }
+.rte__prose { min-height: 140px; max-height: 480px; overflow-y: auto; padding: 10px 12px; outline: none; font-size: 0.8125rem; line-height: 1.6; color: var(--ft-ink-2); }
+.rte--compact .rte__prose { min-height: 64px; max-height: 260px; }
+.rte__prose > *:first-child { margin-top: 0; }
+.rte__prose > *:last-child { margin-bottom: 0; }
+.rte__prose p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ft-faint); pointer-events: none; }
+
+.rte__notice { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border-top: 1px solid #fde68a; background: #fffbeb; color: #92400e; font-size: 0.75rem; }
+.rte__x { margin-left: auto; padding: 2px 4px; border: 0; background: none; color: inherit; font-size: 0.7rem; }

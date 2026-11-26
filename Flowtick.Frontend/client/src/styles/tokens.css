@@ -1,0 +1,25 @@
+/* Design tokens, carried over from preview/index1.html (teal primary, cyan accent). */
+:root {
+  --ft-primary: #0f766e;
+  --ft-primary-600: #115e59;
+  --ft-primary-700: #134e4a;
+  --ft-primary-50: #f0fdfa;
+  --ft-primary-100: #ccfbf1;
+  --ft-accent: #0891b2;
+
+  --ft-ink: #0f172a;
+  --ft-ink-2: #1e293b;
+  --ft-muted: #526074;
+  --ft-line: #e2e8f0;
+  --ft-scroll-thumb: #5fb0a8; /* soft teal, visible on white and on the pale canvas */
+  --ft-scroll-track: transparent;
+  --ft-bg-soft: #f8fafc;
+
+  --ft-radius: 16px;
+  --ft-radius-sm: 10px;
+  --ft-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --ft-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+  --ft-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --ft-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+}

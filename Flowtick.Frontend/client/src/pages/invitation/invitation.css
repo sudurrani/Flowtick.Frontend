@@ -1,0 +1,8 @@
+/* Project invitation. Builds on the auth card (components/auth/auth.css); only what is new lives here. */
+.inv-eyebrow { margin: 0 0 4px; text-align: center; color: var(--ft-muted); font-size: 0.875rem; }
+.inv-project { margin-bottom: 6px; overflow-wrap: anywhere; text-wrap: initial; }
+.inv-sub { margin-bottom: 24px; }
+.inv-btn { text-decoration: none; }
+.inv-btn:hover { color: #fff; }
+.inv-fine { text-align: center; }
+.inv-badge--warn { background: #fffbeb; color: #b45309; }

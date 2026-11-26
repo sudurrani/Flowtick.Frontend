@@ -1,0 +1,80 @@
+/* Maps Flowtick tokens onto Bootstrap's CSS variables. Real page styling comes in Step 2. */
+:root {
+  --bs-primary: var(--ft-primary);
+  --bs-primary-rgb: 15, 118, 110;
+  --bs-body-font-family: var(--ft-font);
+  --bs-body-color: var(--ft-ink);
+  --bs-body-bg: #fff;
+  --bs-secondary-color: var(--ft-muted);
+  --bs-border-color: var(--ft-line);
+  --bs-link-color: var(--ft-primary);
+  --bs-link-hover-color: var(--ft-primary-600);
+}
+
+body {
+  font-family: var(--ft-font);
+  font-size: 1rem;
+  line-height: 1.6;
+  font-feature-settings: 'cv11' 1, 'calt' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--ft-primary);
+  --bs-btn-border-color: var(--ft-primary);
+  --bs-btn-hover-bg: var(--ft-primary-600);
+  --bs-btn-hover-border-color: var(--ft-primary-600);
+  --bs-btn-active-bg: var(--ft-primary-700);
+  --bs-btn-active-border-color: var(--ft-primary-700);
+  --bs-btn-disabled-bg: var(--ft-primary);
+  --bs-btn-disabled-border-color: var(--ft-primary);
+}
+
+/* Scrollbars follow the theme (Chrome 121+, Edge, Firefox). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ft-scroll-thumb) var(--ft-scroll-track);
+}
+
+/* Keyboard focus: a solid 2px teal ring (about 5:1 on white). The old 45% teal was too faint to
+   meet the 3:1 contrast that accessibility guidelines ask for. */
+:focus-visible {
+  outline: 2px solid var(--ft-primary);
+  outline-offset: 2px;
+}
+
+/* Selected text uses the brand colour. */
+::selection {
+  background: rgba(15, 118, 110, 0.22);
+  color: inherit;
+}
+
+/* Tooltips match the chart tooltips: dark, compact, rounded. */
+.tooltip {
+  --bs-tooltip-bg: #0f172a;
+  --bs-tooltip-color: #fff;
+  --bs-tooltip-font-size: 0.6875rem; /* 11px */
+  --bs-tooltip-padding-x: 8px;
+  --bs-tooltip-padding-y: 5px;
+  --bs-tooltip-border-radius: 6px;
+  --bs-tooltip-max-width: 240px;
+  --bs-tooltip-opacity: 1;
+}
+.tooltip .tooltip-inner { font-weight: 500; line-height: 1.35; }
+
+/* People who ask their system for less motion get none: transitions and animations are cut to
+   an instant, and cards stop lifting on hover. (Charts check this setting themselves.) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .dash-proj:hover { transform: none; }
+}
