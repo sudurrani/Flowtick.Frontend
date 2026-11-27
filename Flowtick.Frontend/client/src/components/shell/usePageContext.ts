@@ -15,7 +15,7 @@ export interface PageContext {
 
 // Works out what the header should show from the URL.
 export function usePageContext(): PageContext {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { projects } = useShell()
   const { tasks } = useProjectData()
 
@@ -44,11 +44,11 @@ export function usePageContext(): PageContext {
   if (matchPath('/profile', pathname)) return { section: 'profile', title: 'My Profile' }
   const taskMatch = matchPath('/task/:taskId', pathname)
   if (taskMatch) {
-    const key = decodeURIComponent(taskMatch.params.taskId ?? '')
-    // A sub-task (ERP-29.1) belongs to the project of its parent task (ERP-29).
-    const task = tasks.find((t) => t.key === key.replace(/.d+$/, ''))
-    const project = task && projects.find((p) => p.boards.some((b) => b.id === task.boardId))
-    return { section: 'task', title: key, project, board: project?.boards.find((b) => b.id === task?.boardId) }
+    const key = taskMatch.params.taskId ?? ''
+    const hint = Number(new URLSearchParams(search).get('project')) || 0
+    const task = tasks.find((t) => t.key === key && (!hint || t.projectId === hint))
+    const project = projects.find((p) => p.id === (task?.projectId ?? hint))
+    return { section: 'task', title: key, project }
   }
   return { section: 'other', title: '' }
 }

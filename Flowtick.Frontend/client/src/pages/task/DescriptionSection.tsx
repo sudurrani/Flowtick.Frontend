@@ -7,11 +7,12 @@ interface DescriptionSectionProps {
   html: string
   locked: boolean
   onSave: (html: string) => void
+  onUploadImage?: (file: File) => Promise<string>
 }
 
 // The description: shown as formatted text, edited in the rich-text editor with Save and Cancel
 // (as the legacy page did with its Save button).
-export function DescriptionSection({ html, locked, onSave }: DescriptionSectionProps) {
+export function DescriptionSection({ html, locked, onSave, onUploadImage }: DescriptionSectionProps) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(html)
 
@@ -40,7 +41,7 @@ export function DescriptionSection({ html, locked, onSave }: DescriptionSectionP
 
       {editing ? (
         <>
-          <LazyRichEditor value={draft} label="Description" placeholder="Goal, acceptance criteria, links… paste a screenshot to add it" autoFocus onChange={setDraft} />
+          <LazyRichEditor value={draft} label="Description" placeholder="Goal, acceptance criteria, links… paste a screenshot to add it" autoFocus onChange={setDraft} onUploadImage={onUploadImage} />
           <div className="td-actions-row">
             <button type="button" className="bd-quick__btn is-primary" onClick={save}>
               Save

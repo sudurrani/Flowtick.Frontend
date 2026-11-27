@@ -4,7 +4,7 @@ import { PersonPicker, type Person } from '../../components/ui/PersonPicker'
 import { SearchSelect, type SearchSelectOption } from '../../components/ui/SearchSelect'
 import { cx } from '../../lib/format'
 import type { BoardStatus, BoardTask, Sprint } from '../../types/board'
-import { priorityColors, taskTypes } from '../board/boardData'
+import { priorityColors, taskTypes } from '../../lib/taskMeta'
 
 // Clicks and presses inside a row's own controls must not start a drag or open the task.
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()

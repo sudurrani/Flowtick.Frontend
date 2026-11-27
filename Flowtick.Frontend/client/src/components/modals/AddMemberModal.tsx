@@ -1,7 +1,11 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button, Modal } from 'react-bootstrap'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { inviteMembers } from '../../api/projects'
+import { queryKeys, useProjectMembers, useProjectRoles } from '../../hooks/queries'
+import { parseApiError } from '../../lib/apiError'
 import { cx } from '../../lib/format'
-import { getMockMembers, mockRoles } from '../../lib/mockShell'
+import { useToast } from '../ui/toastContext'
 import type { Project } from '../../types/project'
 import { Avatar } from '../ui/Avatar'
 import { ModalHeader } from './ModalHeader'
@@ -33,10 +37,26 @@ interface Props {
 export function AddMemberModal({ project, onClose }: Props) {
   const [emails, setEmails] = useState<string[]>([])
   const [draft, setDraft] = useState('')
-  const [roleId, setRoleId] = useState(() => mockRoles.find((r) => r.name === DEFAULT_ROLE)?.id ?? mockRoles[0].id)
+  const rolesQuery = useProjectRoles()
+  const roles = rolesQuery.data ?? []
+  const [pickedRoleId, setRoleId] = useState<number | null>(null)
+  const roleId = pickedRoleId ?? roles.find((r) => r.name === DEFAULT_ROLE)?.id ?? roles[0]?.id ?? null
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const members = getMockMembers(project.id)
+  const membersQuery = useProjectMembers(project.id)
+  const members = membersQuery.data ?? []
+  const queryClient = useQueryClient()
+  const toast = useToast()
+
+  const invite = useMutation({
+    mutationFn: (all: string[]) => inviteMembers(project.id, all, roleId ?? 0),
+    onSuccess: (_, all) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.members(project.id) })
+      toast.success(all.length === 1 ? `Invitation sent to ${all[0]}` : `${all.length} invitations sent`)
+      onClose()
+    },
+    onError: (err) => setError(parseApiError(err).message),
+  })
 
   /** Turns the text in the input into tags. Returns false (and shows why) if any part is invalid. */
   function commitDraft(): boolean {
@@ -72,8 +92,20 @@ export function AddMemberModal({ project, onClose }: Props) {
       setError('Add at least one email address.')
       return
     }
-    // TODO (Step 4): POST flowtick/project/member/invite { email: all, projectId, roleId }
-    onClose()
+    if (!roleId) {
+      setError('Roles are still loading. Try again in a moment.')
+      return
+    }
+    // Already a member (or already invited): no need to send again.
+    const known = new Set(members.map((m) => m.email.toLowerCase()))
+    const fresh = all.filter((e) => !known.has(e.toLowerCase()))
+    if (fresh.length === 0) {
+      setError(all.length === 1 ? `${all[0]} is already in this project.` : 'Everyone listed is already in this project.')
+      return
+    }
+    setEmails(fresh)
+    setDraft('')
+    invite.mutate(fresh)
   }
 
   return (
@@ -124,7 +156,7 @@ export function AddMemberModal({ project, onClose }: Props) {
               </div>
             ) : (
               <div className="ft-hint" id="ft-member-hint">
-                Press Enter or comma after each address. Invites expire in 7 days.
+                Press Enter or comma after each address. Each person gets an email with a link to join.
               </div>
             )}
           </div>
@@ -134,7 +166,9 @@ export function AddMemberModal({ project, onClose }: Props) {
               Role <span className="ft-req">*</span>
             </div>
             <div className="ft-choice-grid">
-              {mockRoles.map((role) => {
+              {rolesQuery.isPending && <div className="ft-hint">Loading roles…</div>}
+              {rolesQuery.isError && <div className="ft-error">Could not load roles.</div>}
+              {roles.map((role) => {
                 const meta = roleMeta[role.name]
                 const selected = role.id === roleId
                 return (
@@ -159,6 +193,8 @@ export function AddMemberModal({ project, onClose }: Props) {
             <div className="ft-label">
               Current members <span className="ft-optional">({members.length})</span>
             </div>
+            {membersQuery.isPending && <div className="ft-hint">Loading members…</div>}
+            {membersQuery.isError && <div className="ft-error">Could not load the members.</div>}
             <ul className="ft-members">
               {members.map((m) => (
                 <li key={m.id}>
@@ -167,7 +203,7 @@ export function AddMemberModal({ project, onClose }: Props) {
                     <div className="ft-members__name">{m.name}</div>
                     <div className="ft-members__email">{m.email}</div>
                   </div>
-                  <span className="ft-role-tag">{m.role}</span>
+                  <span className="ft-role-tag">{m.pending ? `${m.role} · invited` : m.role}</span>
                 </li>
               ))}
             </ul>
@@ -178,9 +214,13 @@ export function AddMemberModal({ project, onClose }: Props) {
           <Button variant="outline-secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary">
-            <i className="bi bi-send me-2" aria-hidden="true" />
-            Send invites
+          <Button type="submit" variant="primary" disabled={invite.isPending}>
+            {invite.isPending ? (
+              <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+            ) : (
+              <i className="bi bi-send me-2" aria-hidden="true" />
+            )}
+            {invite.isPending ? 'Sending…' : 'Send invites'}
           </Button>
         </Modal.Footer>
       </form>

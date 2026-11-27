@@ -25,9 +25,9 @@ export function ModalHost() {
         <CreateSprintModal
           project={modal.project}
           onClose={closeModal}
-          onCreated={(sprint) => {
+          onCreated={(name) => {
             closeModal()
-            setToast(`${sprint.name} created`)
+            setToast(`${name} created`)
           }}
         />
       )}

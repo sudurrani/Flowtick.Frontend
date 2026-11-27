@@ -3,6 +3,8 @@ import { PublicLayout } from '../layouts/PublicLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AppLayout } from '../layouts/AppLayout'
 import { RedirectIfSignedIn, RequireAuth } from './guards'
+import { LegacyRedirect } from './LegacyRedirect'
+import { paths } from './paths'
 import LandingPage from '../pages/landing/LandingPage'
 import LoginPage from '../pages/auth/LoginPage'
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
@@ -47,7 +49,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'signup',
-        element: <SignUpFlow />,
+        element: (
+          <RedirectIfSignedIn>
+            <SignUpFlow />
+          </RedirectIfSignedIn>
+        ),
         children: [
           { index: true, element: <SignUpEmailPage /> },
           { path: 'verify', element: <SignUpVerifyPage /> },
@@ -80,6 +86,9 @@ export const router = createBrowserRouter([
       },
     ],
   },
+  // Legacy addresses that appear in emails the gateway sends (see LegacyRedirect).
+  { path: '/Password/Reset', element: <LegacyRedirect to={paths.resetPassword} /> },
+  { path: '/Project/Invitation', element: <LegacyRedirect to={paths.invitation} /> },
   // Developer index of every screen. Development builds only, never shipped.
   ...(import.meta.env.DEV ? [{ path: '/dev/pages', element: <PagesIndexPage /> }] : []),
   { path: '*', element: <NotFoundPage /> },

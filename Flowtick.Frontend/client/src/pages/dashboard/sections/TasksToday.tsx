@@ -1,25 +1,33 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { MyTask } from '../../../api/myTasks'
+import { useShell } from '../../../components/shell/shellContext'
 import { Card } from '../../../components/ui/Card'
-import { InertLink } from '../../../components/ui/InertLink'
-import { Count, Pill, type PillTone } from '../../../components/ui/Pill'
+import { Count } from '../../../components/ui/Pill'
 import { ProjectKey } from '../../../components/ui/ProjectKey'
+import { useSetTaskStatus } from '../../../hooks/useSetTaskStatus'
 import { cx } from '../../../lib/format'
-import { tasksToday, type TodayTask } from '../dashboardData'
+import { DONE_STATUS_ID, IN_PROGRESS_STATUS_ID } from '../../../lib/taskMeta'
+import { paths } from '../../../routes/paths'
+import { taskHref, type MyWork } from '../useDashboardData'
 
-const priorityTone: Record<TodayTask['priority'], PillTone> = {
-  High: 'high',
-  Med: 'med',
-  Low: 'low',
-}
+const MAX_ROWS = 8
 
-// Compact table of today's work: done toggle, task, project, due time, priority.
-export function TasksToday() {
-  // Local only for the design pass. TODO (Step 4): PATCH the task status through the API.
-  const [tasks, setTasks] = useState(tasksToday)
-  const remaining = tasks.filter((t) => !t.done).length
+// "What I am working on": my In progress tasks with a done toggle (it saves the status at once). A task ticked here
+// stays in the list, crossed out, until the page is left, so a mis-click can be undone.
+export function TasksToday({ work }: { work: MyWork }) {
+  const { projects } = useShell()
+  const setStatus = useSetTaskStatus()
+  const [tickedIds, setTickedIds] = useState<number[]>([])
+  const rows: MyTask[] = [...work.inProgress, ...work.all.filter((t) => tickedIds.includes(t.id) && t.statusId === DONE_STATUS_ID)].sort((a, b) =>
+    a.code.localeCompare(b.code, undefined, { numeric: true }),
+  )
+  const keyOf = (t: MyTask) => projects.find((p) => p.id === t.projectId)?.key || t.projectName
 
-  function toggle(id: number) {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+  function toggle(t: MyTask) {
+    const done = t.statusId === DONE_STATUS_ID
+    setTickedIds((prev) => (prev.includes(t.id) ? prev : [...prev, t.id]))
+    setStatus(t, done ? IN_PROGRESS_STATUS_ID : DONE_STATUS_ID)
   }
 
   return (
@@ -27,56 +35,56 @@ export function TasksToday() {
       id="dash-today"
       title={
         <>
-          My tasks today <Count>{remaining} left</Count>
+          In progress <Count>{work.inProgress.length}</Count>
         </>
       }
-      actions={<InertLink>View all</InertLink>}
+      actions={<Link to={paths.myTasks}>View all</Link>}
     >
-      <table className="ui-table">
-        <thead>
-          <tr>
-            <th scope="col" className="dash-table__check">
-              <span className="visually-hidden">Done</span>
-            </th>
-            <th scope="col">Task</th>
-            <th scope="col" className="dash-table__project">
-              Project
-            </th>
-            <th scope="col" className="dash-table__due">
-              Due
-            </th>
-            <th scope="col">Priority</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tasks.map((t) => (
-            <tr key={t.id} className={cx(t.done && 'is-done')}>
-              <td className="dash-table__check">
-                <label className="dash-task__label">
-                  <input
-                    type="checkbox"
-                    className="dash-task__check"
-                    checked={t.done}
-                    onChange={() => toggle(t.id)}
-                    aria-label={`Mark "${t.title}" as done`}
-                  />
-                  <span className="dash-task__box" aria-hidden="true">
-                    <i className="bi bi-check2" />
-                  </span>
-                </label>
-              </td>
-              <td className="dash-table__task">{t.title}</td>
-              <td className="dash-table__project">
-                <ProjectKey projectKey={t.project} />
-              </td>
-              <td className="dash-table__due">{t.due}</td>
-              <td>
-                <Pill tone={priorityTone[t.priority]}>{t.priority}</Pill>
-              </td>
+      {work.status !== 'ready' ? (
+        <p className="dash-empty-text">{work.status === 'loading' ? 'Loading…' : 'Your tasks could not be loaded.'}</p>
+      ) : rows.length === 0 ? (
+        <p className="dash-empty-text">Nothing in progress. Pick something from your To Do list to get started.</p>
+      ) : (
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th scope="col" className="dash-table__check">
+                <span className="visually-hidden">Done</span>
+              </th>
+              <th scope="col">Task</th>
+              <th scope="col" className="dash-table__project">
+                Project
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.slice(0, MAX_ROWS).map((t) => {
+              const done = t.statusId === DONE_STATUS_ID
+              return (
+                <tr key={t.id} className={cx(done && 'is-done')}>
+                  <td className="dash-table__check">
+                    <label className="dash-task__label">
+                      <input type="checkbox" className="dash-task__check" checked={done} onChange={() => toggle(t)} aria-label={done ? `Move "${t.title}" back to In progress` : `Mark "${t.title}" as done`} />
+                      <span className="dash-task__box" aria-hidden="true">
+                        <i className="bi bi-check2" />
+                      </span>
+                    </label>
+                  </td>
+                  <td className="dash-table__task">
+                    <Link to={taskHref(t)} className="dash-task__link">
+                      <span className="dash-attn__ref">{t.code}</span> {t.title}
+                    </Link>
+                  </td>
+                  <td className="dash-table__project">
+                    <ProjectKey projectKey={keyOf(t)} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+      {rows.length > MAX_ROWS && <p className="dash-empty-text">And {rows.length - MAX_ROWS} more in My tasks.</p>}
     </Card>
   )
 }

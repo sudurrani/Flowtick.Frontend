@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Form, Modal } from 'react-bootstrap'
-import { getMockMembers } from '../../lib/mockShell'
-import type { Sprint, SprintState } from '../../types/board'
+import { useMemberOptions } from '../../hooks/useMemberOptions'
+import type { SprintState } from '../../types/board'
 import type { Project } from '../../types/project'
 import { useProjectData } from '../shell/projectDataContext'
 import { SearchSelect, type SearchSelectOption } from '../ui/SearchSelect'
@@ -10,7 +10,8 @@ import { ModalHeader } from './ModalHeader'
 interface Props {
   project: Project
   onClose: () => void
-  onCreated: (sprint: Sprint) => void
+  /** Called with the new sprint's name once the server has created it. */
+  onCreated: (name: string) => void
 }
 
 const statusOptions: SearchSelectOption[] = [
@@ -23,11 +24,11 @@ const toISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.
 
 // The "Create sprint" dialog (legacy _CreateSprintModalPartialView): name, status, dates, goal,
 // capacity (story points), lead and description. Opened from the Backlog and from the Board's
-// Create menu. TODO (Step 4): POST flowtick/project/{id}/sprints.
+// Create menu. Saves with POST flowtick/project/{id}/sprints; the dialog stays open if that fails (the store shows why).
 export function CreateSprintModal({ project, onClose, onCreated }: Props) {
   const { sprintsOf, addSprint } = useProjectData()
   const existing = sprintsOf(project.id)
-  const members = getMockMembers(project.id)
+  const members = useMemberOptions(project.id)
   const leadOptions: SearchSelectOption[] = [
     { value: '', label: 'No lead assigned', icon: 'bi-person-dash' },
     ...members.map((m) => ({ value: String(m.id), label: m.name, avatar: { name: m.name, color: m.colorCode } })),
@@ -58,17 +59,19 @@ export function CreateSprintModal({ project, onClose, onCreated }: Props) {
   const [leadId, setLeadId] = useState<number | null>(null)
   const [description, setDescription] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const nameError = submitted && name.trim() === ''
   const datesMissing = submitted && (startDate === '' || endDate === '')
   const datesOrder = startDate !== '' && endDate !== '' && endDate < startDate
   const hasActive = existing.some((s) => s.status === 'Active')
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (name.trim() === '' || startDate === '' || endDate === '' || datesOrder) return
-    const sprint = addSprint(project.id, {
+    if (saving || name.trim() === '' || startDate === '' || endDate === '' || datesOrder) return
+    setSaving(true)
+    const ok = await addSprint(project.id, {
       name: name.trim(),
       status,
       startDate,
@@ -78,7 +81,8 @@ export function CreateSprintModal({ project, onClose, onCreated }: Props) {
       leadId,
       description: description.trim(),
     })
-    onCreated(sprint)
+    setSaving(false)
+    if (ok) onCreated(name.trim())
   }
 
   return (
@@ -185,12 +189,12 @@ export function CreateSprintModal({ project, onClose, onCreated }: Props) {
         </Modal.Body>
 
         <Modal.Footer>
-          <Button variant="outline-secondary" onClick={onClose}>
+          <Button variant="outline-secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary">
-            <i className="bi bi-plus-lg me-2" aria-hidden="true" />
-            Create sprint
+          <Button type="submit" variant="primary" disabled={saving}>
+            <i className={saving ? 'spinner-border spinner-border-sm me-2' : 'bi bi-plus-lg me-2'} aria-hidden="true" />
+            {saving ? 'Creating…' : 'Create sprint'}
           </Button>
         </Modal.Footer>
       </form>

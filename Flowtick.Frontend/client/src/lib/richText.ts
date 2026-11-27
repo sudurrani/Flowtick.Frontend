@@ -56,7 +56,7 @@ export function sanitizeHtml(html: string): string {
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** Plain text (sample data) -> paragraphs. HTML is passed through unchanged. */
+/** Plain text (e.g. an older description saved without markup) -> paragraphs. HTML is passed through unchanged. */
 export function toHtml(text: string): string {
   if (/^\s*</.test(text)) return text
   return text

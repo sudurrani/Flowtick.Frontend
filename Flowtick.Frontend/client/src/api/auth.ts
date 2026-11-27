@@ -1,4 +1,21 @@
-import { apiPost } from './http'
+import { apiPost, apiPut } from './http'
+
+/**
+ * Emails a reset link (legacy Forgot/Password: 200 sent). An unknown address answers
+ * 409 { error: "Email(x) does not exist" } (checked live 2026-11-27); the page treats that as sent,
+ * so it cannot be used to find out who has an account.
+ */
+export function forgotPassword(email: string): Promise<void> {
+  return apiPost<void>('flowtick/auth/forgot-password', { email })
+}
+
+/**
+ * Sets a new password from the emailed link (legacy Password/Reset). 204 done; 404 or 409 the link is
+ * expired, already used or invalid (an unknown email also gives 409).
+ */
+export function resetPassword(email: string, code: string, password: string): Promise<void> {
+  return apiPut<void>('flowtick/auth/reset-password', { email, code, password })
+}
 
 /**
  * What POST flowtick/auth/login returns (checked against the live gateway on 2026-11-26). It is not wrapped in

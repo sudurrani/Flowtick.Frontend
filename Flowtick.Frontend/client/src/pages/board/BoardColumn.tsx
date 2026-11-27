@@ -2,7 +2,7 @@ import { useDroppable } from '@dnd-kit/core'
 import type { Person } from '../../components/ui/PersonPicker'
 import { cx } from '../../lib/format'
 import type { BoardStatus, BoardTask } from '../../types/board'
-import { taskTypes } from './boardData'
+import { taskTypes } from '../../lib/taskMeta'
 import { QuickCreate } from './QuickCreate'
 import { DraggableTaskCard, type TaskCardProps } from './TaskCard'
 

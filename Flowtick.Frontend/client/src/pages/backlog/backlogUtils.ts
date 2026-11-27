@@ -1,5 +1,5 @@
 import type { BoardTask, Priority, Sprint } from '../../types/board'
-import { DONE_STATUS_ID } from '../board/boardData'
+import { DONE_STATUS_ID } from '../../lib/taskMeta'
 
 const DAY = 86400000
 

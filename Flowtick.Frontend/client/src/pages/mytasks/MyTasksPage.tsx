@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useProjectData } from '../../components/shell/projectDataContext'
+import { useProjectData, useProjectWork } from '../../components/shell/projectDataContext'
 import { useShell } from '../../components/shell/shellContext'
 import { AppToast } from '../../components/ui/AppToast'
 import { Avatar } from '../../components/ui/Avatar'
@@ -9,13 +9,16 @@ import { FilterDropdown } from '../../components/ui/FilterDropdown'
 import { ProjectKey } from '../../components/ui/ProjectKey'
 import { SearchSelect } from '../../components/ui/SearchSelect'
 import { SegTabs } from '../../components/ui/SegTabs'
+import { ErrorPanel, LoadingPanel } from '../../components/ui/StatePanel'
+import { useMyTasks } from '../../hooks/queries'
+import { useMemberOptions } from '../../hooks/useMemberOptions'
+import { useSetTaskStatus } from '../../hooks/useSetTaskStatus'
 import { cx } from '../../lib/format'
-import { getMockMembers } from '../../lib/mockShell'
-import { daysFromTo, formatHours, formatShortDate, isOverdue, relativeDays, todayIso } from '../../lib/taskDates'
+import { boardStatuses, DONE_STATUS_ID, IN_PROGRESS_STATUS_ID, priorities, priorityColors, REVIEW_STATUS_ID, taskTypes, TODO_STATUS_ID, TYPE_SUBTASK } from '../../lib/taskMeta'
 import { paths } from '../../routes/paths'
+import type { BoardTask } from '../../types/board'
 import { TaskPanel } from '../board/TaskPanel'
-import { boardStatuses, DONE_STATUS_ID, priorities, priorityColors, taskTypes } from '../board/boardData'
-import { groupEntries, inScope, REVIEW_STATUS_ID, scopeTabs, toEntry, type Entry, type Focus, type Scope } from './myTasksUtils'
+import { groupEntries, inScope, scopeTabs, toEntry, type Entry, type Focus, type Scope } from './myTasksUtils'
 import { emptyMyTasksFilters, useMyTasksFilters, type GroupBy } from './useMyTasksFilters'
 import '../backlog/backlog.css'
 import '../board/board.css'
@@ -25,44 +28,40 @@ const groupOptions: ReadonlyArray<{ value: GroupBy; label: string; icon: string 
   { value: 'project', label: 'Project', icon: 'bi-folder2' },
   { value: 'status', label: 'Status', icon: 'bi-circle-half' },
   { value: 'priority', label: 'Priority', icon: 'bi-flag' },
-  { value: 'due', label: 'Due date', icon: 'bi-calendar-event' },
 ]
 
-const COLUMNS = 6
+const COLUMNS = 4
 
-// New page (the legacy app had none): everything that needs the signed-in user, across all projects.
-// Design only: it reads the shared sample store, so status changes show on the Board and Backlog too.
-// TODO (Step 4): load the user's tasks from the API (the `tasks` list filtered by assignee, reporter and
-// reviewer, or a new endpoint) and derive the summary figures (and the user menu counts) from the same data.
+// New page (the legacy app had none): the signed-in person's work across all projects, from GET flowtick/tasks.
+// The gateway has no due dates or hours, so the tiles count by status. Status changes save at once
+// (useSetTaskStatus); a row opens the task side panel (?task=<task id>: ids are unique, keys are not).
 export default function MyTasksPage() {
   const { user, projects } = useShell()
-  const { tasks, sprintsOf, updateTask } = useProjectData()
+  const { tasks: stored, sprintsOf, updateTask } = useProjectData()
+  const myTasks = useMyTasks()
+  const setStatus = useSetTaskStatus()
   const [params, setParams] = useSearchParams()
-  const openKey = params.get('task')
+  const openId = Number(params.get('task')) || 0
   const { filters, update, activeCount } = useMyTasksFilters()
   const [scope, setScope] = useState<Scope>('assigned')
   const [focus, setFocus] = useState<Focus>(null)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState<string | null>(null)
-  const [today] = useState(todayIso)
 
   /* ---- data ---- */
-  const entries = useMemo(
-    () => tasks.map((t) => toEntry(t, projects, sprintsOf)).filter((e): e is Entry => e !== null),
-    [tasks, projects, sprintsOf],
-  )
+  const entries = useMemo(() => {
+    const byId = new Map(stored.map((t) => [t.id, t]))
+    return (myTasks.data ?? []).map((t) => toEntry(t, byId.get(t.id), projects, sprintsOf)).filter((e): e is Entry => e !== null)
+  }, [myTasks.data, stored, projects, sprintsOf])
   const isOpenTask = (e: Entry) => e.task.statusId !== DONE_STATUS_ID
 
-  // Summary tiles always describe my own open work, whichever tab is showing.
-  const mine = entries.filter((e) => e.task.assigneeId === user.id && isOpenTask(e))
-  const overdue = mine.filter((e) => isOverdue(e.due, e.task.statusId, today))
-  const dueSoon = mine.filter((e) => e.due && !isOverdue(e.due, e.task.statusId, today) && daysFromTo(today, e.due.date) <= 7)
-  const inReview = mine.filter((e) => e.task.statusId === REVIEW_STATUS_ID)
-  const spent = mine.reduce((sum, e) => sum + (e.task.spentHours ?? 0), 0)
-  const estimated = mine.reduce((sum, e) => sum + (e.task.estimateHours ?? 0), 0)
+  // Summary tiles always describe my own assigned work, whichever tab is showing.
+  const assigned = entries.filter((e) => e.task.assigneeId === user.id)
+  const countOf = (statusId: number) => assigned.filter((e) => e.task.statusId === statusId).length
+  const openCount = assigned.filter(isOpenTask).length
 
   const q = query.trim().toLowerCase()
-  const showDone = filters.showDone
+  const showDone = filters.showDone || focus === DONE_STATUS_ID
   const inTab = (e: Entry, s: Scope) => inScope(e.task, s, user.id) && (showDone || isOpenTask(e))
   const tabCounts = Object.fromEntries(scopeTabs.map((t) => [t.id, entries.filter((e) => inTab(e, t.id)).length])) as Record<Scope, number>
 
@@ -74,37 +73,33 @@ export default function MyTasksPage() {
       (filters.priorities.length === 0 || filters.priorities.includes(t.priority)) &&
       (filters.statuses.length === 0 || filters.statuses.includes(t.statusId)) &&
       (q === '' || t.title.toLowerCase().includes(q) || t.key.toLowerCase().includes(q)) &&
-      (focus === null ||
-        (focus === 'review' && t.statusId === REVIEW_STATUS_ID) ||
-        (focus === 'overdue' && isOverdue(e.due, t.statusId, today)) ||
-        (focus === 'week' && e.due !== null && !isOverdue(e.due, t.statusId, today) && daysFromTo(today, e.due.date) <= 7))
+      (focus === null || t.statusId === focus)
     )
   }
 
-  // A few dozen rows at most, so this is worked out on every render instead of being cached.
   const shown = entries.filter((e) => inTab(e, scope) && matches(e))
-  const groups = groupEntries(shown, filters.groupBy, projects, today)
+  const groups = groupEntries(shown, filters.groupBy, projects)
 
   const hasFilter = activeCount > 0 || q !== '' || focus !== null
-  const openEntry = openKey ? entries.find((e) => e.task.key === openKey) : undefined
-  const members = useMemo(
-    () => (openEntry ? getMockMembers(openEntry.project.id).map((m) => ({ id: m.id, name: m.name, colorCode: m.colorCode })) : []),
-    [openEntry],
-  )
+  const openEntry = openId ? entries.find((e) => e.task.id === openId) : undefined
+  // The side panel edits through the shared store, so the task's project is loaded when it opens.
+  useProjectWork(openEntry?.project.id)
+  const openTask = openEntry ? (stored.find((t) => t.id === openEntry.task.id) ?? openEntry.task) : undefined
+  const members = useMemberOptions(openEntry?.project.id ?? 0)
 
   /* ---- changes ---- */
-  function setTaskParam(key: string | null) {
+  function setTaskParam(id: number | null) {
     setParams((prev) => {
       const next = new URLSearchParams(prev)
-      if (key) next.set('task', key)
+      if (id) next.set('task', String(id))
       else next.delete('task')
       return next
     })
   }
 
-  function pickTile(next: Focus) {
+  function pickTile(statusId: number | null) {
     setScope('assigned') // the tiles describe my assigned work, so show that list
-    setFocus((cur) => (cur === next ? null : next))
+    setFocus((cur) => (cur === statusId ? null : statusId))
   }
 
   function clearAll() {
@@ -113,10 +108,21 @@ export default function MyTasksPage() {
     setFocus(null)
   }
 
-  function changeStatus(entry: Entry, statusId: number) {
-    updateTask(entry.task.key, { statusId })
-    setToast(`${entry.task.key} moved to ${boardStatuses.find((s) => s.id === statusId)?.name}`)
+  function changeStatus(task: BoardTask, statusId: number) {
+    if (task.statusId === statusId) return
+    setStatus({ id: task.id, code: task.key }, statusId)
+    setToast(`${task.key} moved to ${boardStatuses.find((s) => s.id === statusId)?.name}`)
   }
+
+  // Status goes through the list helper (it also works before the project is loaded); other fields through the store.
+  function onPanelUpdate(taskId: number, patch: Partial<BoardTask>) {
+    const { statusId, ...rest } = patch
+    if (statusId !== undefined && openTask) changeStatus(openTask, statusId)
+    if (Object.keys(rest).length > 0) updateTask(taskId, rest)
+  }
+
+  if (myTasks.isPending && myTasks.fetchStatus !== 'idle') return <LoadingPanel label="Loading your tasks…" />
+  if (myTasks.isError) return <ErrorPanel error={myTasks.error} onRetry={() => void myTasks.refetch()} />
 
   const showAssignee = scope !== 'assigned'
   const groupLabel = groupOptions.find((g) => g.value === filters.groupBy)?.label ?? ''
@@ -126,35 +132,30 @@ export default function MyTasksPage() {
       <div className="mt-bar">
         <div className="mt-bar__title">
           <h1 className="mt-bar__heading">My tasks</h1>
-          <span className="mt-bar__scope">{mine.length} open assigned to you</span>
+          <span className="mt-bar__scope">{openCount} open assigned to you</span>
         </div>
       </div>
 
       <ul className="mt-tiles" aria-label="Your work at a glance">
-        <Tile label="Open" value={mine.length} note="assigned to you" active={focus === null && scope === 'assigned'} onClick={() => { setScope('assigned'); setFocus(null) }} />
-        <Tile label="In review" value={inReview.length} note="waiting on a reviewer" active={focus === 'review'} onClick={() => pickTile('review')} />
-        <Tile label="Overdue" value={overdue.length} note="past their date" alert={overdue.length > 0} active={focus === 'overdue'} onClick={() => pickTile('overdue')} />
-        <Tile label="Due soon" value={dueSoon.length} note="in the next 7 days" active={focus === 'week'} onClick={() => pickTile('week')} />
-        <li className="mt-tile mt-tile--static">
-          <span className="mt-tile__label">Hours</span>
-          <span className="mt-tile__value">
-            {formatHours(spent)}
-            <small> / {formatHours(estimated)}</small>
-          </span>
-          <span className="mt-tile__note">spent of estimated</span>
-        </li>
+        <Tile label="To Do" value={countOf(TODO_STATUS_ID)} note="not started" active={focus === TODO_STATUS_ID} onClick={() => pickTile(TODO_STATUS_ID)} />
+        <Tile label="In progress" value={countOf(IN_PROGRESS_STATUS_ID)} note="being worked on" active={focus === IN_PROGRESS_STATUS_ID} onClick={() => pickTile(IN_PROGRESS_STATUS_ID)} />
+        <Tile label="In review" value={countOf(REVIEW_STATUS_ID)} note="waiting on a reviewer" active={focus === REVIEW_STATUS_ID} onClick={() => pickTile(REVIEW_STATUS_ID)} />
+        <Tile label="Done" value={countOf(DONE_STATUS_ID)} note="completed" active={focus === DONE_STATUS_ID} onClick={() => pickTile(DONE_STATUS_ID)} />
       </ul>
 
       <div className="mt-controls">
         <SegTabs
           tabs={scopeTabs.map((t) => ({ id: t.id, label: `${t.label} ${tabCounts[t.id]}` }))}
           value={scope}
-          onChange={(s) => { setScope(s); setFocus(null) }}
+          onChange={(s) => {
+            setScope(s)
+            setFocus(null)
+          }}
           label="Which tasks"
           idPrefix="mt"
         />
         <label className="mt-showdone">
-          <input type="checkbox" checked={showDone} onChange={(e) => update({ ...filters, showDone: e.target.checked })} /> Show completed
+          <input type="checkbox" checked={filters.showDone} onChange={(e) => update({ ...filters, showDone: e.target.checked })} /> Show completed
         </label>
       </div>
 
@@ -165,7 +166,7 @@ export default function MyTasksPage() {
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search my tasks…" aria-label="Search my tasks" autoComplete="off" />
           </div>
           <FilterDropdown label="Project" icon="bi-folder2" options={projects.map((p) => ({ id: p.id, label: p.name }))} selected={filters.projects} onChange={(projectsSel) => update({ ...filters, projects: projectsSel })} />
-          <FilterDropdown label="Type" icon="bi-diagram-2" options={taskTypes.filter((t) => t.name !== 'Sub-task').map((t) => ({ id: t.id, label: t.name, icon: t.icon, iconColor: t.color }))} selected={filters.types} onChange={(types) => update({ ...filters, types })} />
+          <FilterDropdown label="Type" icon="bi-diagram-2" options={taskTypes.filter((t) => t.id !== TYPE_SUBTASK).map((t) => ({ id: t.id, label: t.name, icon: t.icon, iconColor: t.color }))} selected={filters.types} onChange={(types) => update({ ...filters, types })} />
           <FilterDropdown label="Priority" icon="bi-flag" options={priorities.map((p) => ({ id: p, label: p, icon: 'bi-flag-fill', iconColor: priorityColors[p] }))} selected={filters.priorities} onChange={(prios) => update({ ...filters, priorities: prios })} />
           <FilterDropdown label="Status" icon="bi-circle-half" options={boardStatuses.map((s) => ({ id: s.id, label: s.name }))} selected={filters.statuses} onChange={(statuses) => update({ ...filters, statuses })} />
           {hasFilter && (
@@ -175,7 +176,9 @@ export default function MyTasksPage() {
           )}
         </div>
         <div className="mt-group">
-          <span className="mt-group__label" id="mt-group-label">Group by</span>
+          <span className="mt-group__label" id="mt-group-label">
+            Group by
+          </span>
           <SearchSelect
             className="mt-group__select"
             options={groupOptions.map((g) => ({ value: g.value, label: g.label, icon: g.icon }))}
@@ -214,8 +217,6 @@ export default function MyTasksPage() {
                   {filters.groupBy !== 'project' && <th scope="col">Project</th>}
                   {filters.groupBy === 'project' && <th scope="col">Sprint</th>}
                   <th scope="col">Priority</th>
-                  <th scope="col">Due</th>
-                  <th scope="col" className="mt-num">Spent / Est.</th>
                   <th scope="col">{showAssignee ? 'Assignee · Status' : 'Status'}</th>
                 </tr>
               </thead>
@@ -231,13 +232,12 @@ export default function MyTasksPage() {
                     </tr>
                     {g.entries.map((e) => (
                       <Row
-                        key={e.task.key}
+                        key={e.task.id}
                         entry={e}
-                        today={today}
                         showProject={filters.groupBy !== 'project'}
                         showAssignee={showAssignee}
-                        onOpen={() => setTaskParam(e.task.key)}
-                        onStatus={(id) => changeStatus(e, id)}
+                        onOpen={() => setTaskParam(e.task.id)}
+                        onStatus={(id) => changeStatus(e.task, id)}
                       />
                     ))}
                   </Fragment>
@@ -248,16 +248,16 @@ export default function MyTasksPage() {
         </div>
       </Card>
 
-      {openEntry && (
+      {openEntry && openTask && (
         <TaskPanel
-          key={openEntry.task.key}
-          task={openEntry.task}
+          key={openTask.id}
+          task={openTask}
           members={members}
           statuses={boardStatuses}
           sprint={openEntry.sprint}
           currentUserId={user.id}
           locked={openEntry.sprint?.status === 'Completed'}
-          onUpdate={updateTask}
+          onUpdate={onPanelUpdate}
           onClose={() => setTaskParam(null)}
           onCopied={() => setToast('Link copied')}
         />
@@ -268,10 +268,10 @@ export default function MyTasksPage() {
   )
 }
 
-function Tile({ label, value, note, alert, active, onClick }: { label: string; value: number; note: string; alert?: boolean; active: boolean; onClick: () => void }) {
+function Tile({ label, value, note, active, onClick }: { label: string; value: number; note: string; active: boolean; onClick: () => void }) {
   return (
     <li>
-      <button type="button" className={cx('mt-tile', active && 'is-active', alert && 'is-alert')} aria-pressed={active} onClick={onClick}>
+      <button type="button" className={cx('mt-tile', active && 'is-active')} aria-pressed={active} onClick={onClick}>
         <span className="mt-tile__label">{label}</span>
         <span className="mt-tile__value">{value}</span>
         <span className="mt-tile__note">{note}</span>
@@ -282,23 +282,18 @@ function Tile({ label, value, note, alert, active, onClick }: { label: string; v
 
 interface RowProps {
   entry: Entry
-  today: string
   showProject: boolean
   showAssignee: boolean
   onOpen: () => void
   onStatus: (statusId: number) => void
 }
 
-function Row({ entry, today, showProject, showAssignee, onOpen, onStatus }: RowProps) {
-  const { task, project, sprint, due } = entry
+function Row({ entry, showProject, showAssignee, onOpen, onStatus }: RowProps) {
+  const { task, project, sprint } = entry
   const { user } = useShell()
   const type = taskTypes.find((t) => t.id === task.typeId) ?? taskTypes[0]
-  const late = isOverdue(due, task.statusId, today)
   const locked = sprint?.status === 'Completed'
-  const estimate = task.estimateHours ?? null
-  const spentHours = task.spentHours ?? 0
-  const over = estimate !== null && spentHours > estimate
-  const assignee = getMockMembers(project.id).find((m) => m.id === task.assigneeId)
+  const assignee = useMemberOptions(showAssignee ? project.id : 0).find((m) => m.id === task.assigneeId)
 
   return (
     <tr className="mt-row" onClick={onOpen}>
@@ -309,44 +304,32 @@ function Row({ entry, today, showProject, showAssignee, onOpen, onStatus }: RowP
             <span className="visually-hidden">{type.name}</span>
           </span>
           <span className="bd-card__key">{task.key}</span>
-          <button type="button" className="bl-open" onClick={(ev) => { ev.stopPropagation(); onOpen() }}>
+          <button
+            type="button"
+            className="bl-open"
+            onClick={(ev) => {
+              ev.stopPropagation()
+              onOpen()
+            }}
+          >
             {task.title}
           </button>
         </div>
       </td>
-      <td>{showProject ? <ProjectKey projectKey={project.key} /> : <span className={cx('mt-sprint', !sprint && 'is-none')}>{sprint ? sprint.name : 'No sprint'}</span>}</td>
+      <td>{showProject ? <ProjectKey projectKey={project.key || project.name} /> : <span className={cx('mt-sprint', !sprint && 'is-none')}>{sprint ? sprint.name : 'No sprint'}</span>}</td>
       <td>
         <span className="bl-prio" style={{ color: priorityColors[task.priority] }}>
           <i className="bi bi-flag-fill" aria-hidden="true" />
           {task.priority}
         </span>
       </td>
-      <td className="mt-due">
-        {due ? (
-          <span className={cx(late && 'is-late')} title={due.fromSprint ? `Sprint end (${sprint?.name})` : 'Due date'}>
-            {formatShortDate(due.date)}
-            <small>{task.statusId === DONE_STATUS_ID ? '' : relativeDays(due.date, today)}{due.fromSprint ? ' · sprint' : ''}</small>
-          </span>
-        ) : (
-          <span className="mt-none">–</span>
-        )}
-      </td>
-      <td className={cx('mt-num', over && 'is-over')}>
-        {estimate !== null || spentHours > 0 ? (
-          <span title={over ? 'Over the estimate' : undefined}>
-            {formatHours(spentHours)} / {estimate !== null ? formatHours(estimate) : '–'}
-          </span>
-        ) : (
-          <span className="mt-none">–</span>
-        )}
-      </td>
       <td onClick={(ev) => ev.stopPropagation()}>
         <div className="mt-statuscell">
           {showAssignee &&
             (assignee ? (
-              <Avatar name={assignee.name} color={assignee.colorCode} size={20} title={task.assigneeId === user.id ? 'You' : assignee.name} />
+              <Avatar name={assignee.name} color={assignee.colorCode || undefined} size={20} title={task.assigneeId === user.id ? 'You' : assignee.name} />
             ) : (
-              <span className="bd-unassigned" title="Unassigned">
+              <span className="bd-unassigned" title={task.assigneeId ? 'Assigned' : 'Unassigned'}>
                 <i className="bi bi-person" aria-hidden="true" />
               </span>
             ))}

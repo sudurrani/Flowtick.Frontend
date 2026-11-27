@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Form } from 'react-bootstrap'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { login } from '../../api/auth'
 import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout'
@@ -16,6 +16,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // The gateway answers "Email not found" or "Invalid email or password". Showing one message for both stops the
 // form from telling a stranger which email addresses have an account.
 const WRONG_CREDENTIALS = 'Incorrect email or password.'
+
+// Sign-up can hand over the email in router state (so it stays out of the URL and history):
+// "Sign in instead?" for an address that already has an account, and "account-ready" when the
+// wizard ends without signing the person in.
+interface LoginHandover {
+  email?: unknown
+  notice?: unknown
+}
 
 interface Failure {
   message: string
@@ -34,8 +42,11 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const redirect = safeRedirect(params.get('redirect'))
+  const handover = (useLocation().state ?? {}) as LoginHandover
+  const handedEmail = typeof handover.email === 'string' ? handover.email : ''
+  const accountReady = handover.notice === 'account-ready'
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(handedEmail)
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
   const [tried, setTried] = useState(false)
@@ -89,6 +100,11 @@ export default function LoginPage() {
           <i className="bi bi-exclamation-circle" aria-hidden="true" />
           <span>{failure.message}</span>
         </div>
+      ) : accountReady ? (
+        <div className="auth-alert is-info" role="status">
+          <i className="bi bi-check-circle" aria-hidden="true" />
+          <span>Your account is ready. Sign in to continue.</span>
+        </div>
       ) : (
         redirect && (
           <div className="auth-alert is-info" role="status">
@@ -105,7 +121,7 @@ export default function LoginPage() {
             id="email"
             type="email"
             autoComplete="username"
-            autoFocus
+            autoFocus={!handedEmail}
             placeholder="you@example.com"
             value={email}
             isInvalid={!!emailError}
@@ -128,6 +144,7 @@ export default function LoginPage() {
           error={passwordError}
           disabled={busy}
           inputRef={passwordRef}
+          autoFocus={!!handedEmail}
         />
 
         <div className="auth-row">

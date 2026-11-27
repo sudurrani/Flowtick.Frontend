@@ -1,7 +1,9 @@
+import { useMemo } from 'react'
 import { Dropdown } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
 import { useSignOut } from '../../hooks/useSignOut'
-import { mockUserStats } from '../../lib/mockShell'
+import { useMyTasks } from '../../hooks/queries'
+import { DONE_STATUS_ID, REVIEW_STATUS_ID } from '../../lib/taskMeta'
 import { paths } from '../../routes/paths'
 import { Avatar } from '../ui/Avatar'
 import { useShell } from './shellContext'
@@ -19,8 +21,19 @@ export function UserMenu({ variant, compact = false, onNavigate }: UserMenuProps
   const signOut = useSignOut()
   const isCard = variant === 'card'
 
-  // TODO (Step 4): real counts from the API.
-  const stats = mockUserStats
+  // Counted from the person's own tasks (GET flowtick/tasks). The API has no due dates, so "Overdue" cannot be
+  // worked out; the third figure is tasks done instead.
+  const myTasks = useMyTasks()
+  const stats = useMemo(() => {
+    const mine = (myTasks.data ?? []).filter((t) => t.assigneeId === user.id)
+    return {
+      open: mine.filter((t) => t.statusId !== DONE_STATUS_ID).length,
+      inReview: mine.filter((t) => t.statusId === REVIEW_STATUS_ID).length,
+      done: mine.filter((t) => t.statusId === DONE_STATUS_ID).length,
+    }
+  }, [myTasks.data, user.id])
+  const show = (n: number) => (myTasks.isSuccess ? n : '–')
+  const avatarColor = user.colorCode || 'var(--ft-primary)'
 
   return (
     // No `align` prop: react-bootstrap only uses its positioning engine (popper) when `align`
@@ -32,7 +45,7 @@ export function UserMenu({ variant, compact = false, onNavigate }: UserMenuProps
         bsPrefix={isCard ? 'ft-user__card' : 'ft-user__avatar-btn'}
         aria-label={`Account menu for ${user.name}`}
       >
-        <Avatar name={user.name} color="var(--ft-primary)" size={isCard ? 32 : 28} />
+        <Avatar name={user.name} color={avatarColor} size={isCard ? 32 : 28} />
         {isCard && !compact && (
           <>
             <span className="ft-user__text">
@@ -46,26 +59,26 @@ export function UserMenu({ variant, compact = false, onNavigate }: UserMenuProps
 
       <Dropdown.Menu popperConfig={{ strategy: 'fixed' }} className="ft-user__menu">
         <div className="ft-user__head">
-          <Avatar name={user.name} color="var(--ft-primary)" size={40} />
+          <Avatar name={user.name} color={avatarColor} size={40} />
           <div className="ft-user__head-text">
             <div className="ft-user__head-name">{user.name}</div>
-            <div className="ft-user__head-title">{user.title}</div>
+            {user.title && <div className="ft-user__head-title">{user.title}</div>}
             <div className="ft-user__head-email">{user.email}</div>
           </div>
         </div>
 
         <dl className="ft-user__stats" aria-label="Your work at a glance">
           <div>
-            <dd>{stats.myTasks}</dd>
-            <dt>My tasks</dt>
+            <dd>{show(stats.open)}</dd>
+            <dt>Open</dt>
           </div>
           <div>
-            <dd>{stats.inReview}</dd>
+            <dd>{show(stats.inReview)}</dd>
             <dt>In review</dt>
           </div>
-          <div className={stats.overdue > 0 ? 'is-alert' : undefined}>
-            <dd>{stats.overdue}</dd>
-            <dt>Overdue</dt>
+          <div>
+            <dd>{show(stats.done)}</dd>
+            <dt>Done</dt>
           </div>
         </dl>
 

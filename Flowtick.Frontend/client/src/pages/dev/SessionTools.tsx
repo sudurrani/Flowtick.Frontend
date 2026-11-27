@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useSession } from '../../components/auth/sessionContext'
 import { useSignOut } from '../../hooks/useSignOut'
 import { setToken } from '../../lib/auth'
-import { DEV_GUARDS_KEY, features } from '../../lib/env'
 import { paths } from '../../routes/paths'
 
 // Development only (the /dev/pages route does not exist in production builds).
@@ -47,16 +46,6 @@ function left(ms: number): string {
   return m < 120 ? `${m} min` : `${Math.round(m / 60)} h`
 }
 
-function setDevGuards(on: boolean) {
-  try {
-    if (on) sessionStorage.setItem(DEV_GUARDS_KEY, 'on')
-    else sessionStorage.removeItem(DEV_GUARDS_KEY)
-  } catch {
-    // Storage blocked: nothing to switch.
-  }
-  window.location.reload()
-}
-
 export function SessionTools() {
   const { ready, user, expired } = useSession()
   const signOut = useSignOut()
@@ -67,13 +56,6 @@ export function SessionTools() {
     return () => window.clearInterval(t)
   }, [])
 
-  let guardsForced = false
-  try {
-    guardsForced = sessionStorage.getItem(DEV_GUARDS_KEY) === 'on'
-  } catch {
-    // ignore
-  }
-
   return (
     <section className="pi-group pi-session" aria-label="Session tools">
       <h2>Session tools (development only)</h2>
@@ -82,14 +64,6 @@ export function SessionTools() {
       </p>
 
       <dl className="pi-facts">
-        <dt>Route guards</dt>
-        <dd>
-          {features.requireAuth ? 'On' : 'Off (VITE_REQUIRE_AUTH=false)'}
-          {guardsForced && ' · forced on in this tab'}{' '}
-          <button type="button" className="pi-btn is-link" onClick={() => setDevGuards(!guardsForced)}>
-            {guardsForced ? 'Stop forcing' : 'Force on in this tab'}
-          </button>
-        </dd>
         <dt>Session</dt>
         <dd>
           {!ready

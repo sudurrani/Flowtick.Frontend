@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Form, Modal } from 'react-bootstrap'
 import { cx } from '../../lib/format'
-import { creatableTypes, priorities, priorityColors } from '../../pages/board/boardData'
+import { isEmptyHtml } from '../../lib/richText'
+import { creatableTypes, priorities, priorityColors } from '../../lib/taskMeta'
 import type { Priority } from '../../types/board'
 import type { Person } from '../ui/PersonPicker'
 import { SearchSelect, type SearchSelectOption } from '../ui/SearchSelect'
+import { LazyRichEditor } from '../task/LazyRichEditor'
 import { ModalHeader } from './ModalHeader'
 
 export interface NewTaskDraft {
@@ -26,7 +28,7 @@ interface Props {
 }
 
 // The "Create task" dialog opened from the board's Create menu (legacy _CreateTaskModalPartialVIew).
-// The description is a plain text box for now. TODO (Step 4): rich-text editor.
+// The description uses the same rich-text editor as the task page (pasted images are embedded: the task has no id yet).
 export function CreateTaskModal({ initialTypeId, members, currentUserId, onCreate, onClose }: Props) {
   const [typeId, setTypeId] = useState(initialTypeId)
   const [title, setTitle] = useState('')
@@ -42,7 +44,7 @@ export function CreateTaskModal({ initialTypeId, members, currentUserId, onCreat
     e.preventDefault()
     setSubmitted(true)
     if (title.trim() === '') return
-    onCreate({ typeId, title: title.trim(), description: description.trim(), priority, assigneeId, reviewerId, statusId: 1 })
+    onCreate({ typeId, title: title.trim(), description: isEmptyHtml(description) ? '' : description, priority, assigneeId, reviewerId, statusId: 1 })
   }
 
   const personOptions: SearchSelectOption[] = [
@@ -116,10 +118,10 @@ export function CreateTaskModal({ initialTypeId, members, currentUserId, onCreat
           </div>
 
           <div className="ft-field">
-            <label className="ft-label" htmlFor="ct-desc">
+            <div className="ft-label" aria-hidden="true">
               Description <span className="ft-optional">(optional)</span>
-            </label>
-            <Form.Control id="ct-desc" as="textarea" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Goal, acceptance criteria, links…" />
+            </div>
+            <LazyRichEditor value="" compact label="Description" placeholder="Goal, acceptance criteria, links…" onChange={setDescription} />
           </div>
 
           <div className="row g-3">

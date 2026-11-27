@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Priority } from '../../types/board'
 
-export type GroupBy = 'project' | 'status' | 'priority' | 'due'
+export type GroupBy = 'project' | 'status' | 'priority'
 
 export interface MyTasksFilters {
   projects: number[]
@@ -19,7 +19,9 @@ const KEY = 'flowtick.mytasks.filters'
 function read(): MyTasksFilters {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...emptyMyTasksFilters, ...JSON.parse(raw) } : emptyMyTasksFilters
+    const saved = raw ? { ...emptyMyTasksFilters, ...JSON.parse(raw) } : emptyMyTasksFilters
+    // "Due date" grouping was removed (the gateway has no due dates); an old saved choice falls back to Project.
+    return ['project', 'status', 'priority'].includes(saved.groupBy) ? saved : { ...saved, groupBy: 'project' }
   } catch {
     return emptyMyTasksFilters
   }

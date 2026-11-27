@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Form, Modal } from 'react-bootstrap'
+import { useMutation } from '@tanstack/react-query'
+import { createBoard } from '../../api/projects'
+import { parseApiError } from '../../lib/apiError'
 import { cx } from '../../lib/format'
+import { useShell } from '../shell/shellContext'
+import { useToast } from '../ui/toastContext'
 import type { BoardType, Project } from '../../types/project'
 import { ModalHeader } from './ModalHeader'
 
@@ -21,14 +26,23 @@ export function AddBoardModal({ project, onClose }: Props) {
   const [submitted, setSubmitted] = useState(false)
 
   const nameError = submitted && name.trim() === ''
+  const { reloadProjects } = useShell()
+  const toast = useToast()
+
+  const create = useMutation({
+    mutationFn: () => createBoard(project.id, { name: name.trim(), description: description.trim(), type }),
+    onSuccess: () => {
+      reloadProjects()
+      toast.success(`Board "${name.trim()}" added to ${project.name}`)
+      onClose()
+    },
+  })
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (name.trim() === '') return
-    // TODO (Step 4): POST flowtick/project/{project.id}/boards { name, description, type },
-    // then refresh the sidebar project list.
-    onClose()
+    if (name.trim() === '' || create.isPending) return
+    create.mutate()
   }
 
   return (
@@ -94,15 +108,20 @@ export function AddBoardModal({ project, onClose }: Props) {
               placeholder="What is this board for?"
             />
           </div>
+          {create.isError && (
+            <div className="ft-error mt-2" role="alert">
+              <i className="bi bi-exclamation-circle-fill" aria-hidden="true" /> {parseApiError(create.error).message}
+            </div>
+          )}
         </Modal.Body>
 
         <Modal.Footer>
           <Button variant="outline-secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary">
-            <i className="bi bi-plus-circle me-2" aria-hidden="true" />
-            Create board
+          <Button type="submit" variant="primary" disabled={create.isPending}>
+            {create.isPending ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" /> : <i className="bi bi-plus-circle me-2" aria-hidden="true" />}
+            {create.isPending ? 'Creating…' : 'Create board'}
           </Button>
         </Modal.Footer>
       </form>

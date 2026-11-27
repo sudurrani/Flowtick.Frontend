@@ -34,6 +34,8 @@ export interface Sprint {
 }
 
 export interface SubTask {
+  /** Numeric task id on the gateway. */
+  id?: number
   key: string
   title: string
   statusId: number
@@ -44,23 +46,31 @@ export interface SubTask {
 }
 
 export interface BoardTask {
+  /** Numeric task id on the gateway (every API call uses it). */
+  id: number
+  /** The project the task belongs to (tasks belong to projects, not to boards). */
+  projectId: number
   /** Task key such as ERP-31; also used as the id in URLs. */
   key: string
   title: string
+  /** Gateway task type id (lib/taskMeta: 1 Epic, 2 Story, 3 Task, 4 Sub-task, 5 Bug). */
   typeId: number
+  /** Not stored by the gateway; shown and kept on screen only (legacy showed "Medium"). */
   priority: Priority
   statusId: number
   /** Scrum tasks belong to a sprint (null = backlog); kanban tasks have no sprint. */
   sprintId: number | null
-  boardId: number
-  /** Member ids (see `getMockMembers`). */
+  /** User ids (project members). */
   assigneeId: number | null
   reviewerId: number | null
   reporterId: number
   labels: string[]
-  /** The epic this task belongs to. */
-  parent?: { key: string; title: string }
+  /** The parent (an epic, or the task a sub-task belongs to). */
+  parent?: { id?: number; key: string; title: string }
   subtasks: SubTask[]
+  /** All children (stories of an epic, sub-tasks of a task); from the list, before the task itself is loaded. */
+  childCount?: number
+  /** HTML. Empty until the task itself is loaded (GET flowtick/tasks/{id}); the lists do not carry it. */
   description: string
   /** ISO date (yyyy-mm-dd). Optional: Scrum tasks normally use the sprint end date instead. */
   dueDate?: string | null
@@ -68,33 +78,4 @@ export interface BoardTask {
   estimateHours?: number | null
   /** Hours logged so far; the sum of the task's work log. */
   spentHours?: number
-}
-
-/** `age` is minutes since it happened, so the activity feed can be put in order. */
-export interface TaskComment {
-  id: number
-  authorId: number
-  /** HTML from the editor, or plain text (sample data). */
-  text: string
-  time: string
-  age: number
-}
-
-export interface TaskHistoryEntry {
-  id: number
-  authorId: number
-  text: string
-  time: string
-  age: number
-  /** Field changes shown as "Status: To Do -> In Progress". */
-  changes?: Array<{ field: string; from: string; to: string }>
-}
-
-export interface WorkLogEntry {
-  id: number
-  authorId: number
-  hours: number
-  note: string
-  time: string
-  age: number
 }

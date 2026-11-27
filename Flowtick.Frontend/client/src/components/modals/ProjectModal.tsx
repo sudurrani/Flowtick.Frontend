@@ -1,7 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Form, Modal } from 'react-bootstrap'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { createProject, updateProject, type ProjectDetails } from '../../api/projects'
+import { queryKeys, useProjectDetails } from '../../hooks/queries'
+import { parseApiError } from '../../lib/apiError'
 import { cx } from '../../lib/format'
 import type { Project } from '../../types/project'
+import { useShell } from '../shell/shellContext'
+import { ErrorPanel, LoadingPanel } from '../ui/StatePanel'
+import { useToast } from '../ui/toastContext'
 import { SearchSelect, type SearchSelectOption } from '../ui/SearchSelect'
 import { ModalHeader } from './ModalHeader'
 
@@ -36,20 +43,50 @@ interface Props {
   onClose: () => void
 }
 
+// Editing loads GET flowtick/projects/{id} first: the project list has no category or end date.
 export function ProjectModal({ project, onClose }: Props) {
+  const details = useProjectDetails(project?.id ?? 0)
+  if (project && !details.isSuccess) {
+    return (
+      <Modal show onHide={onClose} centered className="ft-modal">
+        <ModalHeader icon="bi-folder-plus" title="Update project" subtitle={`Edit settings for ${project.name}`} />
+        <Modal.Body>{details.isError ? <ErrorPanel error={details.error} onRetry={() => void details.refetch()} /> : <LoadingPanel />}</Modal.Body>
+      </Modal>
+    )
+  }
+  return <ProjectForm project={project} details={details.data} onClose={onClose} />
+}
+
+function ProjectForm({ project, details, onClose }: Props & { details?: ProjectDetails }) {
   const isEdit = !!project
-  const [name, setName] = useState(project?.name ?? '')
-  const [key, setKey] = useState(project?.key ?? '')
+  const [name, setName] = useState(details?.name ?? project?.name ?? '')
+  const [key, setKey] = useState(details?.key ?? project?.key ?? '')
   // Auto-fill the key from the name until the user edits the key themselves.
   const [keyTouched, setKeyTouched] = useState(isEdit)
-  const [category, setCategory] = useState(project?.category ?? '')
-  const [description, setDescription] = useState(project?.description ?? '')
-  const [color, setColor] = useState(project?.color ?? COLORS[0].value)
-  const [endDate, setEndDate] = useState(project?.endDate ?? '')
+  const [category, setCategory] = useState(details?.category ?? '')
+  const [description, setDescription] = useState(details?.description ?? project?.description ?? '')
+  const [color, setColor] = useState(details?.color ?? project?.color ?? COLORS[0].value)
+  const [endDate, setEndDate] = useState(details?.endDate ?? '')
   const [submitted, setSubmitted] = useState(false)
+  const { reloadProjects } = useShell()
+  const queryClient = useQueryClient()
+  const toast = useToast()
 
   const nameError = submitted && name.trim() === ''
   const keyError = submitted && key.trim() === ''
+
+  const save = useMutation({
+    mutationFn: () => {
+      const input = { name: name.trim(), key: key.trim(), description: description.trim(), color, category, endDate: endDate || null }
+      return project ? updateProject(project.id, input) : createProject(input)
+    },
+    onSuccess: () => {
+      reloadProjects()
+      if (project) void queryClient.invalidateQueries({ queryKey: queryKeys.project(project.id) })
+      toast.success(project ? 'Project updated' : `Project "${name.trim()}" created`)
+      onClose()
+    },
+  })
 
   function onNameChange(value: string) {
     setName(value)
@@ -59,10 +96,8 @@ export function ProjectModal({ project, onClose }: Props) {
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (name.trim() === '' || key.trim() === '') return
-    // TODO (Step 4): POST flowtick/projects (create) or PUT flowtick/projects/{id} (edit)
-    // with { name, key, description, color, category, endDate }, then refresh the project list.
-    onClose()
+    if (name.trim() === '' || key.trim() === '' || save.isPending) return
+    save.mutate()
   }
 
   return (
@@ -197,15 +232,24 @@ export function ProjectModal({ project, onClose }: Props) {
               <p>You will be set as owner. Members, boards and sprints can be added after the project is created.</p>
             </div>
           )}
+          {save.isError && (
+            <div className="ft-error mt-2" role="alert">
+              <i className="bi bi-exclamation-circle-fill" aria-hidden="true" /> {parseApiError(save.error).message}
+            </div>
+          )}
         </Modal.Body>
 
         <Modal.Footer>
           <Button variant="outline-secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary">
-            <i className={cx('bi me-2', isEdit ? 'bi-check-lg' : 'bi-folder-plus')} aria-hidden="true" />
-            {isEdit ? 'Update project' : 'Create project'}
+          <Button type="submit" variant="primary" disabled={save.isPending}>
+            {save.isPending ? (
+              <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+            ) : (
+              <i className={cx('bi me-2', isEdit ? 'bi-check-lg' : 'bi-folder-plus')} aria-hidden="true" />
+            )}
+            {save.isPending ? 'Saving…' : isEdit ? 'Update project' : 'Create project'}
           </Button>
         </Modal.Footer>
       </form>

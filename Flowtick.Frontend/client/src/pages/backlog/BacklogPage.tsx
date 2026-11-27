@@ -2,17 +2,18 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensor
 import { useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { SprintActionModal } from '../../components/modals/SprintActionModal'
-import { useProjectData } from '../../components/shell/projectDataContext'
+import { useProjectData, useProjectWork } from '../../components/shell/projectDataContext'
+import { ProjectGate } from '../../components/shell/ProjectGate'
 import { useShell } from '../../components/shell/shellContext'
 import { AppToast } from '../../components/ui/AppToast'
+import { ErrorPanel, LoadingPanel } from '../../components/ui/StatePanel'
+import { useMemberOptions } from '../../hooks/useMemberOptions'
 import { cx } from '../../lib/format'
-import { getMockMembers } from '../../lib/mockShell'
 import { projectEntryPath } from '../../lib/projects'
+import { boardStatuses, taskTypes, TODO_STATUS_ID, TYPE_SUBTASK } from '../../lib/taskMeta'
 import { nowMs } from '../../lib/time'
-import { paths } from '../../routes/paths'
 import type { BoardTask, Sprint } from '../../types/board'
 import type { Project } from '../../types/project'
-import { boardStatuses, taskTypes } from '../board/boardData'
 import { TaskPanel } from '../board/TaskPanel'
 import { sprintMetrics, sortTasks, type BacklogSort } from './backlogUtils'
 import { BacklogSection } from './BacklogSection'
@@ -22,26 +23,16 @@ import { emptyBacklogFilters, useBacklogFilters } from './useBacklogFilters'
 import '../board/board.css'
 import './backlog.css'
 
-// Replaces Project/Backlog. Design only: it runs on the shared sample data, and moves, new sprints
-// and new tasks last until the page is reloaded.
+// Replaces Project/Backlog. Sprints: GET project/{id}/sprints; which sprint a task is in: GET project/{id}/backlog;
+// tasks: the shared project store. Moves PUT tasks/{id}/sprint/{sprintId} or /move-to-backlog; Start and Complete
+// PUT sprints/{id}/active|complete; new tasks POST project/{id}/tasks. There is no reopen or edit-sprint endpoint.
 export default function BacklogPage() {
   const { projectId } = useParams()
-  const { projects } = useShell()
-  const project = projects.find((p) => p.id === Number(projectId))
+  return <ProjectGate projectId={Number(projectId)}>{(project) => <BacklogForProject project={project} />}</ProjectGate>
+}
 
-  if (!project) {
-    return (
-      <div className="bd-missing">
-        <i className="bi bi-list-check" aria-hidden="true" />
-        <h1>This project does not exist</h1>
-        <p>It may have been removed, or you may not have access to it.</p>
-        <Link to={paths.dashboard} className="btn btn-primary btn-sm">
-          Back to the dashboard
-        </Link>
-      </div>
-    )
-  }
-
+function BacklogForProject({ project }: { project: Project }) {
+  const work = useProjectWork(project.id)
   const scrumBoardIds = project.boards.filter((b) => b.type === 'scrum').map((b) => b.id)
   if (scrumBoardIds.length === 0) {
     return (
@@ -57,17 +48,19 @@ export default function BacklogPage() {
       </div>
     )
   }
-  return <BacklogView key={project.id} project={project} scrumBoardIds={scrumBoardIds} />
+  if (work.status === 'error') return <ErrorPanel error={work.error} onRetry={work.retry} />
+  if (work.status !== 'ready') return <LoadingPanel label="Loading the backlog…" />
+  return <BacklogView key={project.id} project={project} />
 }
 
-function BacklogView({ project, scrumBoardIds }: { project: Project; scrumBoardIds: number[] }) {
+function BacklogView({ project }: { project: Project }) {
   const { user, openCreateSprint } = useShell()
   const { tasks, sprintsOf, updateTask, addTask, moveTaskToSprint, setSprintStatus } = useProjectData()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const openKey = params.get('task')
 
-  const members = useMemo(() => getMockMembers(project.id).map((m) => ({ id: m.id, name: m.name, colorCode: m.colorCode })), [project.id])
+  const members = useMemberOptions(project.id)
   const { filters, update, activeCount } = useBacklogFilters(project.id)
   const [today] = useState(() => {
     const d = new Date()
@@ -90,8 +83,8 @@ function BacklogView({ project, scrumBoardIds }: { project: Project; scrumBoardI
 
   /* ---- data ---- */
   const sprints = sprintsOf(project.id)
-  const boardIds = useMemo(() => new Set(scrumBoardIds), [scrumBoardIds])
-  const projectTasks = useMemo(() => tasks.filter((t) => boardIds.has(t.boardId)), [tasks, boardIds])
+  // Sub-tasks follow their parent; they are not rows of their own.
+  const projectTasks = useMemo(() => tasks.filter((t) => t.projectId === project.id && t.typeId !== TYPE_SUBTASK), [tasks, project.id])
   const activeSprints = sprints.filter((s) => s.status === 'Active')
   const plannedSprints = sprints.filter((s) => s.status === 'Planned').sort((a, b) => a.startDate.localeCompare(b.startDate))
   const completedSprints = sprints.filter((s) => s.status === 'Completed').sort((a, b) => b.endDate.localeCompare(a.endDate))
@@ -139,35 +132,30 @@ function BacklogView({ project, scrumBoardIds }: { project: Project; scrumBoardI
     const from = sprints.find((s) => s.id === task.sprintId)
     const to = sprints.find((s) => s.id === sprintId)
     if (from?.status === 'Completed' || to?.status === 'Completed') return
-    moveTaskToSprint(key, sprintId)
+    moveTaskToSprint(task.id, sprintId)
     setToast(`${key} moved to ${sprintName(sprintId)}`)
     setAnnouncement(`${key} moved to ${sprintName(sprintId)}`)
   }
 
   function assignTask(key: string, memberId: number | null) {
-    updateTask(key, { assigneeId: memberId })
+    const task = projectTasks.find((t) => t.key === key)
+    if (!task) return
+    updateTask(task.id, { assigneeId: memberId })
     setAnnouncement(`${key} assigned to ${members.find((m) => m.id === memberId)?.name ?? 'nobody'}`)
   }
 
   function addBacklogTask(draft: { title: string; typeId: number }) {
-    const numbers = tasks.filter((t) => t.key.startsWith(`${project.key}-`)).map((t) => Number(t.key.split('-')[1]))
-    const task: BoardTask = {
-      key: `${project.key}-${Math.max(0, ...numbers) + 1}`,
+    // Legacy quick add: the creator is assignee, reviewer and reporter; status To Do; no sprint.
+    void addTask(project.id, {
       title: draft.title,
       typeId: draft.typeId,
-      priority: 'Medium',
-      statusId: 1,
-      sprintId: null,
-      boardId: scrumBoardIds[0],
+      statusId: TODO_STATUS_ID,
       assigneeId: user.id,
       reviewerId: user.id,
       reporterId: user.id,
-      labels: [],
-      subtasks: [],
-      description: draft.title,
-    }
-    addTask(task) // TODO (Step 4): POST flowtick/project/{id}/tasks
-    setToast(`${task.key} added to the backlog`)
+      parentId: null,
+      sprintId: null,
+    }).then((ok) => ok && setToast(`"${draft.title}" added to the backlog`))
   }
 
   function clearAll() {

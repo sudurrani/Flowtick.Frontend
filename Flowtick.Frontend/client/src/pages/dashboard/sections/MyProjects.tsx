@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { useShell } from '../../../components/shell/shellContext'
 import { AvatarStack, ProjectTile } from '../../../components/ui/Avatar'
 import { Card } from '../../../components/ui/Card'
-import { InertLink } from '../../../components/ui/InertLink'
 import { progressPercent, projectEntryPath } from '../../../lib/projects'
 
 export function MyProjects({ projectId }: { projectId: number | 'all' }) {
@@ -10,8 +9,7 @@ export function MyProjects({ projectId }: { projectId: number | 'all' }) {
   const visible = projectId === 'all' ? projects : projects.filter((p) => p.id === projectId)
 
   return (
-    <Card id="dash-projects" title="My projects" actions={<InertLink>View all →</InertLink>}>
-      {/* TODO: there is no "all projects" page yet. */}
+    <Card id="dash-projects" title="My projects">
       {visible.length === 0 ? (
         <div className="dash-empty">
           <i className="bi bi-folder-plus" aria-hidden="true" />

@@ -5,10 +5,12 @@ import { RichHtml } from '../../components/task/RichHtml'
 import { Avatar } from '../../components/ui/Avatar'
 import { PersonPicker, type Person } from '../../components/ui/PersonPicker'
 import { SearchSelect } from '../../components/ui/SearchSelect'
+import { useTaskDetail } from '../../hooks/queries'
 import { cx } from '../../lib/format'
+import { isEmptyHtml } from '../../lib/richText'
 import { paths } from '../../routes/paths'
 import type { BoardStatus, BoardTask, Priority, Sprint } from '../../types/board'
-import { DONE_STATUS_ID, priorities, priorityColors, taskTypes } from './boardData'
+import { DONE_STATUS_ID, priorities, priorityColors, taskTypes } from '../../lib/taskMeta'
 
 interface TaskPanelProps {
   task: BoardTask
@@ -17,15 +19,14 @@ interface TaskPanelProps {
   sprint?: Sprint
   currentUserId: number
   locked: boolean
-  onUpdate: (key: string, patch: Partial<BoardTask>) => void
+  onUpdate: (taskId: number, patch: Partial<BoardTask>) => void
   onClose: () => void
   onCopied: () => void
 }
 
 // Task detail as a side panel over the board (the legacy page showed it as a modal).
-// Design only: status, priority, assignee and reviewer edit the card on the board; the rest is
-// sample content. TODO (Step 4): load the real task (flowtick/tasks/{id}), save changes, a rich-text
-// description, attachments, watchers and real comments, history and work log.
+// Status, assignee and reviewer save through the shared store (priority stays on screen: no server field).
+// Description, comments and history come from GET flowtick/tasks/{id}; the full page edits the rest.
 export function TaskPanel({ task, members, statuses, sprint, currentUserId, locked, onUpdate, onClose, onCopied }: TaskPanelProps) {
   const type = taskTypes.find((t) => t.id === task.typeId) ?? taskTypes[0]
   const status = statuses.find((s) => s.id === task.statusId)
@@ -34,6 +35,9 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
   const reviewer = person(task.reviewerId)
   const reporter = person(task.reporterId)
   const done = task.subtasks.filter((s) => s.statusId === DONE_STATUS_ID).length
+  // The lists carry no description; it comes with the task itself.
+  const detail = useTaskDetail(task.id)
+  const description = detail.data ? detail.data.description : task.description
 
   async function copyLink() {
     try {
@@ -71,7 +75,7 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
           <button type="button" className="ft-iconbtn" onClick={copyLink} aria-label="Copy link to this task" title="Copy link">
             <i className="bi bi-link-45deg" aria-hidden="true" />
           </button>
-          <Link to={paths.task(task.key)} className="ft-iconbtn" aria-label="Open as a full page" title="Open as a full page" onClick={onClose}>
+          <Link to={paths.task(task.key, task.projectId)} className="ft-iconbtn" aria-label="Open as a full page" title="Open as a full page" onClick={onClose}>
             <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
           </Link>
           <button type="button" className="ft-iconbtn" onClick={onClose} aria-label="Close panel">
@@ -96,7 +100,7 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
             className="bd-panel__sel"
             options={statuses.map((s) => ({ value: String(s.id), label: s.name, dot: s.color }))}
             value={String(task.statusId)}
-            onChange={(v) => onUpdate(task.key, { statusId: Number(v) })}
+            onChange={(v) => onUpdate(task.id, { statusId: Number(v) })}
             placeholder="Status"
             label={`Status: ${status?.name ?? 'None'}. Change status`}
             searchable={false}
@@ -107,7 +111,7 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
             className="bd-panel__sel"
             options={priorities.map((p) => ({ value: p, label: p, icon: 'bi-flag-fill', iconColor: priorityColors[p] }))}
             value={task.priority}
-            onChange={(v) => onUpdate(task.key, { priority: v as Priority })}
+            onChange={(v) => onUpdate(task.id, { priority: v as Priority })}
             placeholder="Priority"
             label={`Priority: ${task.priority}. Change priority`}
             searchable={false}
@@ -123,7 +127,7 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
               {locked ? (
                 <span className="bd-panel__person">{personTrigger(assignee)}</span>
               ) : (
-                <PersonPicker people={members} value={task.assigneeId} onChange={(id) => onUpdate(task.key, { assigneeId: id })} label={`Assignee: ${assignee?.name ?? 'Unassigned'}. Change assignee`} className="bd-panel__pick">
+                <PersonPicker people={members} value={task.assigneeId} onChange={(id) => onUpdate(task.id, { assigneeId: id })} label={`Assignee: ${assignee?.name ?? 'Unassigned'}. Change assignee`} className="bd-panel__pick">
                   {personTrigger(assignee)}
                 </PersonPicker>
               )}
@@ -135,7 +139,7 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
               {locked ? (
                 <span className="bd-panel__person">{personTrigger(reviewer)}</span>
               ) : (
-                <PersonPicker people={members} value={task.reviewerId} onChange={(id) => onUpdate(task.key, { reviewerId: id })} label={`Reviewer: ${reviewer?.name ?? 'Unassigned'}. Change reviewer`} className="bd-panel__pick">
+                <PersonPicker people={members} value={task.reviewerId} onChange={(id) => onUpdate(task.id, { reviewerId: id })} label={`Reviewer: ${reviewer?.name ?? 'Unassigned'}. Change reviewer`} className="bd-panel__pick">
                   {personTrigger(reviewer)}
                 </PersonPicker>
               )}
@@ -176,7 +180,13 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
           <h3 className="bd-panel__h" id="bd-desc">
             Description
           </h3>
-          <RichHtml html={task.description} className="bd-panel__text" />
+          {detail.isPending && detail.fetchStatus !== 'idle' ? (
+            <p className="bd-panel__empty">Loading…</p>
+          ) : isEmptyHtml(description) ? (
+            <p className="bd-panel__empty">No description.</p>
+          ) : (
+            <RichHtml html={description} className="bd-panel__text" />
+          )}
         </section>
 
         <section className="bd-panel__section" aria-labelledby="bd-subs">
@@ -210,7 +220,7 @@ export function TaskPanel({ task, members, statuses, sprint, currentUserId, lock
           )}
         </section>
 
-        <ActivityFeed members={members} currentUserId={currentUserId} locked={locked} spentHours={task.spentHours} composer="plain" idPrefix="bd-act" />
+        <ActivityFeed taskId={task.id} members={members} currentUserId={currentUserId} locked={locked} composer="plain" idPrefix="bd-act" />
       </Offcanvas.Body>
     </Offcanvas>
   )

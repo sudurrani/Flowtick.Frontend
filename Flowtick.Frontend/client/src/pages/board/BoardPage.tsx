@@ -3,44 +3,56 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CreateTaskModal, type NewTaskDraft } from '../../components/modals/CreateTaskModal'
 import { SprintConfirmModal, type SprintConfirmKind } from '../../components/modals/SprintConfirmModal'
-import { useProjectData } from '../../components/shell/projectDataContext'
+import { useProjectData, useProjectWork } from '../../components/shell/projectDataContext'
+import { ProjectGate } from '../../components/shell/ProjectGate'
 import { useShell } from '../../components/shell/shellContext'
 import { AppToast } from '../../components/ui/AppToast'
-import { getMockMembers } from '../../lib/mockShell'
+import { ErrorPanel, LoadingPanel } from '../../components/ui/StatePanel'
+import { useMemberOptions } from '../../hooks/useMemberOptions'
+import { boardStatuses, taskTypes, TYPE_SUBTASK } from '../../lib/taskMeta'
 import { nowMs } from '../../lib/time'
 import { paths } from '../../routes/paths'
 import type { Board, Project } from '../../types/project'
-import type { BoardTask } from '../../types/board'
 import { BoardColumn } from './BoardColumn'
-import { boardStatuses, taskTypes } from './boardData'
 import { BoardToolbar } from './BoardToolbar'
 import { TaskCardView } from './TaskCard'
 import { TaskPanel } from './TaskPanel'
 import { emptyFilters, readSprintChoice, saveSprintChoice, useBoardFilters } from './useBoardFilters'
 import './board.css'
 
-// Replaces Board/Project. Design only: everything runs on the sample data in boardData.ts, and
-// moves, assignments and new tasks last until the page is reloaded.
+// Replaces Board/Project. Tasks come from GET project/{id}/sprint/0/tasks/kanban (every task of the project);
+// a Scrum board shows the chosen sprint's tasks. Moves and assignments save at once (PUT tasks/{id}/status,
+// /assignee); new tasks POST project/{id}/tasks. Sub-tasks are not cards (they show as counts on their parent).
 export default function BoardPage() {
   const { projectId, boardId } = useParams()
-  const { projects } = useShell()
-  const project = projects.find((p) => p.id === Number(projectId))
-  const board = project?.boards.find((b) => b.id === Number(boardId))
+  return (
+    <ProjectGate projectId={Number(projectId)}>
+      {(project) => {
+        const board = project.boards.find((b) => b.id === Number(boardId))
+        if (!board) {
+          return (
+            <div className="bd-missing">
+              <i className="bi bi-kanban" aria-hidden="true" />
+              <h1>This board does not exist</h1>
+              <p>It may have been removed, or you may not have access to it.</p>
+              <Link to={paths.dashboard} className="btn btn-primary btn-sm">
+                Back to the dashboard
+              </Link>
+            </div>
+          )
+        }
+        // Keyed by board so switching boards starts from that board's own filters.
+        return <BoardLoader key={board.id} project={project} board={board} />
+      }}
+    </ProjectGate>
+  )
+}
 
-  if (!project || !board) {
-    return (
-      <div className="bd-missing">
-        <i className="bi bi-kanban" aria-hidden="true" />
-        <h1>This board does not exist</h1>
-        <p>It may have been removed, or you may not have access to it.</p>
-        <Link to={paths.dashboard} className="btn btn-primary btn-sm">
-          Back to the dashboard
-        </Link>
-      </div>
-    )
-  }
-  // Keyed by board so switching boards starts from that board's own tasks and filters.
-  return <BoardView key={board.id} project={project} board={board} />
+function BoardLoader({ project, board }: { project: Project; board: Board }) {
+  const work = useProjectWork(project.id)
+  if (work.status === 'error') return <ErrorPanel error={work.error} onRetry={work.retry} />
+  if (work.status !== 'ready') return <LoadingPanel label="Loading tasks…" />
+  return <BoardView project={project} board={board} />
 }
 
 function BoardView({ project, board }: { project: Project; board: Board }) {
@@ -49,10 +61,10 @@ function BoardView({ project, board }: { project: Project; board: Board }) {
   const query = params.get('q') ?? ''
   const openKey = params.get('task')
 
-  const members = useMemo(() => getMockMembers(project.id).map((m) => ({ id: m.id, name: m.name, colorCode: m.colorCode })), [project.id])
+  const members = useMemberOptions(project.id)
   // Tasks and sprints live in the shared project store, so the Backlog and the Board stay in step.
   const { tasks: allTasks, sprintsOf, updateTask, addTask } = useProjectData()
-  const tasks = useMemo(() => allTasks.filter((t) => t.boardId === board.id), [allTasks, board.id])
+  const tasks = useMemo(() => allTasks.filter((t) => t.projectId === project.id && t.typeId !== TYPE_SUBTASK), [allTasks, project.id])
   const { filters, update, activeCount } = useBoardFilters(board.id)
 
   const isScrum = board.type === 'scrum'
@@ -98,15 +110,15 @@ function BoardView({ project, board }: { project: Project; board: Board }) {
   function moveTask(key: string, statusId: number) {
     const task = tasks.find((t) => t.key === key)
     if (!task || task.statusId === statusId) return
-    updateTask(key, { statusId })
+    updateTask(task.id, { statusId })
     setAnnouncement(`${key} moved to ${boardStatuses.find((s) => s.id === statusId)?.name}`)
-    // TODO (Step 4): PUT flowtick/tasks/{id}/status
   }
 
   function assignTask(key: string, memberId: number | null) {
-    updateTask(key, { assigneeId: memberId })
+    const task = tasks.find((t) => t.key === key)
+    if (!task) return
+    updateTask(task.id, { assigneeId: memberId })
     setAnnouncement(`${key} assigned to ${members.find((m) => m.id === memberId)?.name ?? 'nobody'}`)
-    // TODO (Step 4): PUT flowtick/tasks/{id}/assignee
   }
 
   function setTaskParam(key: string | null) {
@@ -140,27 +152,19 @@ function BoardView({ project, board }: { project: Project; board: Board }) {
   }
 
   function createTask(draft: NewTaskDraft, kind: SprintConfirmKind | null) {
-    const sameProject = allTasks.filter((t) => t.key.startsWith(`-`)).map((t) => Number(t.key.split('-')[1]))
-    const number = Math.max(0, ...sameProject) + 1
     const inBacklog = isScrum && (kind === 'none' || sprintId === null)
-    const task: BoardTask = {
-      key: `${project.key}-${number}`,
+    void addTask(project.id, {
       title: draft.title,
+      description: draft.description,
       typeId: draft.typeId,
-      priority: draft.priority,
       statusId: draft.statusId,
-      sprintId: isScrum && !inBacklog ? sprintId : null,
-      boardId: board.id,
-      assigneeId: draft.assigneeId,
-      reviewerId: draft.reviewerId,
+      assigneeId: draft.assigneeId ?? user.id,
+      // Legacy defaults reviewer and reporter to the person creating the task.
+      reviewerId: draft.reviewerId ?? user.id,
       reporterId: user.id,
-      labels: [],
-      subtasks: [],
-      description: draft.description || draft.title,
-    }
-    addTask(task)
-    setToast(inBacklog ? `${task.key} created in the backlog` : `${task.key} created`)
-    // TODO (Step 4): POST flowtick/project/{id}/tasks
+      parentId: null,
+      sprintId: isScrum && !inBacklog ? sprintId : null,
+    }).then((ok) => ok && setToast(inBacklog ? `"${draft.title}" created in the backlog` : `"${draft.title}" created`))
   }
 
   // Scrum boards ask first, depending on the sprint's state; kanban boards just create.

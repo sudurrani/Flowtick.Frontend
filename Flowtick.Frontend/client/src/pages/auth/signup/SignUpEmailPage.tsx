@@ -1,27 +1,45 @@
 import { useState, type FormEvent } from 'react'
 import { Form } from 'react-bootstrap'
 import { Link, useNavigate } from 'react-router-dom'
+import { useMutation } from '@tanstack/react-query'
+import { sendVerificationCode } from '../../../api/signup'
 import { AuthSplitLayout } from '../../../components/auth/AuthSplitLayout'
 import { SocialButtons } from '../../../components/auth/SocialButtons'
 import { StepProgress } from '../../../components/auth/StepProgress'
+import { parseApiError } from '../../../lib/apiError'
+import { paths } from '../../../routes/paths'
 import { useSignUp } from './signUpContext'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function SignUpEmailPage() {
-  const { state, advance } = useSignUp()
+  const { state, restart, dropInvite } = useSignUp()
+  const invite = state.invite
   const navigate = useNavigate()
   const [email, setEmail] = useState(state.email)
   const [tried, setTried] = useState(false)
-  const error = tried && !EMAIL_RE.test(email) ? 'Enter a valid email address' : ''
+
+  const send = useMutation({
+    mutationFn: (address: string) => sendVerificationCode(address),
+    onSuccess: (_, address) => {
+      restart(address)
+      navigate('/auth/signup/verify')
+    },
+  })
+
+  const failure = send.error ? parseApiError(send.error) : null
+  // 409 from the gateway: the address cannot be used for a new account (legacy shows the server's message).
+  const conflict = failure?.status === 409
+  const fieldError = failure?.fields.email ?? ''
+  const error = tried && !EMAIL_RE.test(email.trim()) ? 'Enter a valid email address' : fieldError
+  const busy = send.isPending
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!EMAIL_RE.test(email)) return
-    // TODO (Step 4): POST flowtick/email/verification to send the code.
-    advance(1, { email: email.trim() })
-    navigate('/auth/signup/verify')
+    const address = email.trim()
+    if (!EMAIL_RE.test(address) || busy) return
+    send.mutate(address)
   }
 
   return (
@@ -31,9 +49,32 @@ export default function SignUpEmailPage() {
     >
       <StepProgress current={0} />
       <h1 className="auth-title">Get started with Flowtick</h1>
-      <p className="auth-sub">Free to start. No credit card required.</p>
+      {invite ? (
+        <p className="auth-sub">
+          Create your account to join <strong>{invite.project}</strong>. We&rsquo;ll send a code to the invited address.
+        </p>
+      ) : (
+        <p className="auth-sub">Free to start. No credit card required.</p>
+      )}
 
-      <Form noValidate onSubmit={onSubmit}>
+      {failure && !fieldError && (
+        <div className="auth-alert is-error" role="alert">
+          <i className="bi bi-exclamation-circle" aria-hidden="true" />
+          <span>
+            {failure.message}
+            {conflict && (
+              <>
+                {' '}
+                <Link to={paths.login} state={{ email: email.trim() }}>
+                  Sign in instead?
+                </Link>
+              </>
+            )}
+          </span>
+        </div>
+      )}
+
+      <Form noValidate onSubmit={onSubmit} aria-busy={busy}>
         <div className="auth-field">
           <label htmlFor="email">Email address</label>
           <Form.Control
@@ -44,17 +85,44 @@ export default function SignUpEmailPage() {
             placeholder="you@example.com"
             value={email}
             isInvalid={!!error}
-            onChange={(e) => setEmail(e.target.value)}
+            aria-describedby={error ? 'email-error' : undefined}
+            disabled={busy}
+            readOnly={!!invite}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              if (send.isError) send.reset()
+            }}
           />
-          <Form.Control.Feedback type="invalid">{error}</Form.Control.Feedback>
+          <Form.Control.Feedback id="email-error" type="invalid">
+            {error}
+          </Form.Control.Feedback>
+          {invite && (
+            <div className="hint">
+              The invitation is for this address.{' '}
+              <button type="button" className="auth-linkbtn" disabled={busy} onClick={dropInvite}>
+                Use a different email
+              </button>{' '}
+              (you will not join {invite.project}).
+            </div>
+          )}
         </div>
-        <button className="auth-btn" type="submit">Sign up</button>
+        <button className="auth-btn" type="submit" disabled={busy}>
+          {busy ? (
+            <>
+              <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+              Sending code…
+            </>
+          ) : (
+            'Sign up'
+          )}
+        </button>
       </Form>
 
-      <SocialButtons dividerLabel="Or sign up with" verb="Sign up with" />
+      {/* Social sign-up would not carry the invitation, so it is hidden while one is in progress. */}
+      {!invite && <SocialButtons dividerLabel="Or sign up with" verb="Sign up with" />}
 
       <p className="auth-foot">
-        Already have an account? <Link to="/auth/login">Sign in</Link>
+        Already have an account? <Link to={paths.login}>Sign in</Link>
       </p>
     </AuthSplitLayout>
   )

@@ -4,7 +4,7 @@ import { Dropdown } from 'react-bootstrap'
 import { cx } from '../../lib/format'
 import type { BoardTask } from '../../types/board'
 import { SearchSelect, type SearchSelectOption } from '../../components/ui/SearchSelect'
-import { creatableTypes } from '../board/boardData'
+import { creatableTypes } from '../../lib/taskMeta'
 import type { BacklogSort } from './backlogUtils'
 import { TaskRows, type RowHandlers } from './TaskRows'
 

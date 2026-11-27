@@ -28,7 +28,7 @@ const boardIcon: Record<BoardType, string> = {
 }
 
 export function Sidebar({ collapsed, onNavigate, onClose }: SidebarProps) {
-  const { projects, openProjectModal } = useShell()
+  const { projects, projectsStatus, reloadProjects, openProjectModal } = useShell()
   const { pathname } = useLocation()
   const navigate = useNavigate()
 
@@ -115,6 +115,21 @@ export function Sidebar({ collapsed, onNavigate, onClose }: SidebarProps) {
 
         <div className="ft-sb__divider" />
         <div className="ft-sb__label">Projects</div>
+
+        {!collapsed && projectsStatus === 'loading' && (
+          <div className="ft-sb__note" role="status">
+            <span className="spinner-border spinner-border-sm" aria-hidden="true" /> Loading projects…
+          </div>
+        )}
+        {!collapsed && projectsStatus === 'error' && (
+          <div className="ft-sb__note is-error" role="alert">
+            Could not load projects.{' '}
+            <button type="button" className="ft-sb__retry" onClick={reloadProjects}>
+              Retry
+            </button>
+          </div>
+        )}
+        {!collapsed && projectsStatus === 'ready' && projects.length === 0 && <div className="ft-sb__note">No projects yet.</div>}
 
         {projects.map((project) => {
           const isActive = project.id === activeProjectId

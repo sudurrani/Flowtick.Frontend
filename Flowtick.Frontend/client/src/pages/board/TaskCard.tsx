@@ -4,7 +4,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { PersonPicker, type Person } from '../../components/ui/PersonPicker'
 import { cx } from '../../lib/format'
 import type { BoardStatus, BoardTask, TaskType } from '../../types/board'
-import { DONE_STATUS_ID } from './boardData'
+import { DONE_STATUS_ID } from '../../lib/taskMeta'
 
 export interface TaskCardProps {
   task: BoardTask

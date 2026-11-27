@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { updateProject, type ProjectDetails } from '../../api/projects'
+import { ProjectGate } from '../../components/shell/ProjectGate'
 import { useShell } from '../../components/shell/shellContext'
+import { ErrorPanel, LoadingPanel } from '../../components/ui/StatePanel'
+import { queryKeys, useProjectDetails } from '../../hooks/queries'
+import { parseApiError } from '../../lib/apiError'
 import { AppToast } from '../../components/ui/AppToast'
 import { ProjectTile } from '../../components/ui/Avatar'
 import { Card } from '../../components/ui/Card'
 import { SearchSelect, type SearchSelectOption } from '../../components/ui/SearchSelect'
 import { cx } from '../../lib/format'
-import { paths } from '../../routes/paths'
 import type { Project } from '../../types/project'
 import { BoardsCard } from './BoardsCard'
 import { MembersCard } from './MembersCard'
@@ -17,26 +22,17 @@ const CATEGORIES = ['Software development', 'Design', 'Marketing', 'Operations',
 const categoryOptions: SearchSelectOption[] = [{ value: '', label: 'No category', icon: 'bi-dash-circle' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]
 const MAX_NAME = 80
 
-// Replaces Project/Settings and the old Update project dialog. Design only: every change is kept
-// on this page until it is reloaded (the project list is sample data).
+// Replaces Project/Settings and the old Update project dialog. Details load and save through the API
+// (PUT flowtick/projects/{id}); members and boards are real; role change, member removal and board rename/delete
+// have no endpoint and show "Soon".
 export default function ProjectSettingsPage() {
   const { projectId } = useParams()
-  const { projects } = useShell()
-  const project = projects.find((p) => p.id === Number(projectId))
-
-  if (!project) {
-    return (
-      <div className="ps">
-        <div className="ps-missing">
-          <i className="bi bi-folder-x" aria-hidden="true" />
-          <p>This project does not exist, or you are not a member of it.</p>
-          <Link to={paths.dashboard}>Back to Home</Link>
-        </div>
-      </div>
-    )
-  }
-  // key: switching project starts from that project's own values
-  return <Settings key={project.id} project={project} />
+  return (
+    <div className="ps">
+      {/* key: switching project starts from that project's own values */}
+      <ProjectGate projectId={Number(projectId)}>{(project) => <Settings key={project.id} project={project} />}</ProjectGate>
+    </div>
+  )
 }
 
 function Settings({ project }: { project: Project }) {
@@ -46,7 +42,7 @@ function Settings({ project }: { project: Project }) {
   const [toast, setToast] = useState<string | null>(null)
 
   return (
-    <div className="ps">
+    <>
       <div className="ps-head">
         <ProjectTile name={project.name} color={project.color} size={36} fontSize={16} />
         <div>
@@ -87,7 +83,7 @@ function Settings({ project }: { project: Project }) {
       )}
 
       <AppToast message={toast} onClose={() => setToast(null)} />
-    </div>
+    </>
   )
 }
 
@@ -97,8 +93,33 @@ interface DetailsProps {
   onSaved: () => void
 }
 
-function DetailsCard({ project, canManage, onSaved }: DetailsProps) {
-  const initial = { name: project.name, category: project.category ?? '', description: project.description ?? '', color: project.color, endDate: project.endDate ?? '' }
+// Loads GET flowtick/projects/{id} (category and end date are not in the project list), then shows the form.
+function DetailsCard(props: DetailsProps) {
+  const details = useProjectDetails(props.project.id)
+  if (!details.isSuccess) {
+    return (
+      <Card id="ps-details" title="Details">
+        {details.isError ? <ErrorPanel error={details.error} onRetry={() => void details.refetch()} /> : <LoadingPanel />}
+      </Card>
+    )
+  }
+  return <DetailsForm {...props} details={details.data} />
+}
+
+function DetailsForm({ project, canManage, onSaved, details }: DetailsProps & { details: ProjectDetails }) {
+  const initial = { name: details.name, category: details.category, description: details.description, color: details.color, endDate: details.endDate }
+  const { reloadProjects } = useShell()
+  const queryClient = useQueryClient()
+  const save = useMutation({
+    mutationFn: (next: typeof initial) => updateProject(project.id, { name: next.name, key: project.key, description: next.description, color: next.color, category: next.category, endDate: next.endDate || null }),
+    onSuccess: (_, next) => {
+      setSaved(next)
+      setForm(next)
+      reloadProjects()
+      void queryClient.invalidateQueries({ queryKey: queryKeys.project(project.id) })
+      onSaved()
+    },
+  })
   const [saved, setSaved] = useState(initial)
   const [form, setForm] = useState(initial)
   const [touched, setTouched] = useState(false)
@@ -112,13 +133,8 @@ function DetailsCard({ project, canManage, onSaved }: DetailsProps) {
   function submit(e: FormEvent) {
     e.preventDefault()
     setTouched(true)
-    if (nameError) return
-    // TODO (Step 4): PUT flowtick/projects/{id} with { name, description, color, category, endDate };
-    // then refresh the project list so the sidebar and header show the new name and colour.
-    const next = { ...form, name, description: form.description.trim() }
-    setSaved(next)
-    setForm(next)
-    onSaved()
+    if (nameError || save.isPending) return
+    save.mutate({ ...form, name, description: form.description.trim() })
   }
 
   function reset() {
@@ -181,13 +197,18 @@ function DetailsCard({ project, canManage, onSaved }: DetailsProps) {
           </div>
         </fieldset>
 
+        {save.isError && (
+          <p className="ps-error" role="alert">
+            Not saved: {parseApiError(save.error).message}
+          </p>
+        )}
         {canManage && (
           <div className="ps-actions">
-            <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty} onClick={reset}>
+            <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty || save.isPending} onClick={reset}>
               Reset
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty}>
-              <i className="bi bi-floppy" aria-hidden="true" /> Save changes
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || save.isPending}>
+              <i className="bi bi-floppy" aria-hidden="true" /> {save.isPending ? 'Saving…' : 'Save changes'}
             </button>
           </div>
         )}

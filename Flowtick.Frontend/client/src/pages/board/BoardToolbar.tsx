@@ -3,7 +3,7 @@ import { FilterDropdown } from '../../components/ui/FilterDropdown'
 import type { Person } from '../../components/ui/PersonPicker'
 import { cx } from '../../lib/format'
 import type { Priority, Sprint } from '../../types/board'
-import { creatableTypes, priorities, taskTypes } from './boardData'
+import { creatableTypes, priorities, taskTypes } from '../../lib/taskMeta'
 import type { BoardFilters } from './useBoardFilters'
 
 /** One-line description under each item of the Create menu. */

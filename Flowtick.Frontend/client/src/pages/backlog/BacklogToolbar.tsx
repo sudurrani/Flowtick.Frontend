@@ -1,7 +1,7 @@
 import { FilterDropdown } from '../../components/ui/FilterDropdown'
 import type { Person } from '../../components/ui/PersonPicker'
 import type { Priority } from '../../types/board'
-import { boardStatuses, priorities, priorityColors, taskTypes } from '../board/boardData'
+import { boardStatuses, priorities, priorityColors, taskTypes } from '../../lib/taskMeta'
 import type { BacklogFilters } from './useBacklogFilters'
 
 interface BacklogToolbarProps {

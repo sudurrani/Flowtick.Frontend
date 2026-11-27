@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useShell } from '../../../components/shell/shellContext'
 import { cx } from '../../../lib/format'
-import { heroSummary } from '../dashboardData'
+import { useActiveSprints, type MyWork } from '../useDashboardData'
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
@@ -11,13 +11,19 @@ function greeting(hour: number): string {
   return 'Good evening'
 }
 
-// Quiet welcome header: a white card with a teal accent, replacing the legacy gradient banner.
-export function HeroBanner() {
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+// Quiet welcome header: a white card with a teal accent. Figures are the signed-in person's assigned tasks.
+export function HeroBanner({ work }: { work: MyWork }) {
   const { user, projects } = useShell()
-  const s = heroSummary
+  const { sprints } = useActiveSprints()
   // Read the clock once on mount, not on every render.
   const [now] = useState(() => new Date())
   const firstName = user.name.split(' ')[0]
+  const open = work.todo.length + work.inProgress.length + work.inReview.length
+  const assigned = open + work.done.length
+  const progress = assigned === 0 ? 0 : Math.round((work.done.length * 100) / assigned)
+  const ready = work.status === 'ready'
 
   return (
     <section className="dash-welcome" aria-label="Welcome">
@@ -27,50 +33,48 @@ export function HeroBanner() {
           {greeting(now.getHours())}, {firstName}
         </h1>
         <p className="dash-welcome__sub">
-          You have <strong>{s.dueToday} tasks due today</strong> across {s.activeSprints} active sprints.
+          {!ready ? (
+            'Loading your work…'
+          ) : open === 0 ? (
+            'Nothing open is assigned to you right now.'
+          ) : (
+            <>
+              You have <strong>{plural(open, 'open task', 'open tasks')}</strong> across {plural(new Set([...work.todo, ...work.inProgress, ...work.inReview].map((t) => t.projectId)).size, 'project', 'projects')}.
+            </>
+          )}
         </p>
       </div>
 
       <div className="dash-welcome__side">
-        <div className="dash-chips">
-          <span className={cx('dash-chip', 'is-good')}>
-            <i className="bi bi-check2-circle" aria-hidden="true" />
-            {s.doneToday} done today
-          </span>
-          <span className={cx('dash-chip', 'is-bad')}>
-            <i className="bi bi-exclamation-circle" aria-hidden="true" />
-            {s.overdue} overdue
-          </span>
-          <span className="dash-chip">
-            <i className="bi bi-clock" aria-hidden="true" />
-            Sprint ends in {s.sprintEndsInDays}d
-          </span>
-        </div>
+        {ready && (
+          <div className="dash-chips">
+            <span className="dash-chip">
+              <i className="bi bi-play-circle" aria-hidden="true" />
+              {work.inProgress.length} in progress
+            </span>
+            <span className={cx('dash-chip', work.toReview.length > 0 && 'is-bad')}>
+              <i className="bi bi-eye" aria-hidden="true" />
+              {plural(work.toReview.length, 'review', 'reviews')} waiting for you
+            </span>
+            <span className={cx('dash-chip', 'is-good')}>
+              <i className="bi bi-check2-circle" aria-hidden="true" />
+              {work.done.length} done
+            </span>
+          </div>
+        )}
 
         <dl className="dash-welcome__stats">
           <div>
-            <dd>
-              {s.sprints.value}
-              <span className="dash-welcome__trend">
-                <i className="bi bi-arrow-up" aria-hidden="true" />
-                {s.sprints.trend}
-              </span>
-            </dd>
-            <dt>Sprints</dt>
+            <dd>{sprints.length}</dd>
+            <dt>Active sprints</dt>
           </div>
           <div>
             <dd>{projects.length}</dd>
             <dt>Projects</dt>
           </div>
           <div>
-            <dd>
-              {s.progress.value}
-              <span className="dash-welcome__trend">
-                <i className="bi bi-arrow-up" aria-hidden="true" />
-                {s.progress.trend}
-              </span>
-            </dd>
-            <dt>Progress</dt>
+            <dd>{ready ? `${progress}%` : '–'}</dd>
+            <dt>My progress</dt>
           </div>
         </dl>
       </div>

@@ -1,16 +1,19 @@
 import { useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useProjectData } from '../../components/shell/projectDataContext'
 import { Avatar } from '../../components/ui/Avatar'
 import type { Person } from '../../components/ui/PersonPicker'
 import { SearchSelect } from '../../components/ui/SearchSelect'
+import { queryKeys } from '../../hooks/queries'
 import { cx } from '../../lib/format'
 import { paths } from '../../routes/paths'
 import type { BoardStatus, BoardTask, Priority } from '../../types/board'
 import type { Project } from '../../types/project'
-import { DONE_STATUS_ID, priorityColors, taskTypes } from '../board/boardData'
+import { DONE_STATUS_ID, priorityColors, taskTypes, TODO_STATUS_ID, TYPE_EPIC, TYPE_SUBTASK, TYPE_TASK } from '../../lib/taskMeta'
 
 interface ChildRow {
+  id: number
   key: string
   title: string
   typeId: number
@@ -29,31 +32,28 @@ interface ChildItemsProps {
   onNotice: (message: string) => void
 }
 
-const SUBTASK_TYPE = taskTypes.find((t) => t.name === 'Sub-task') ?? taskTypes[0]
+const SUBTASK_TYPE = taskTypes.find((t) => t.id === TYPE_SUBTASK) ?? taskTypes[0]
 // What an epic can contain; every other task contains sub-tasks.
 const epicChildTypes = taskTypes.filter((t) => t.name === 'Story' || t.name === 'Task' || t.name === 'Bug')
 
-// "Child work items": the tasks of an epic, or the sub-tasks of any other task, with a row to add one.
-// TODO (Step 4): flowtick/tasks/{id}/child (GET) and flowtick/project/{id}/tasks (POST, with parentId).
+// "Child work items": every task whose parent is this one (an epic's stories and tasks, a story's tasks, a task's
+// sub-tasks), read from the project's loaded tasks. Adding posts flowtick/project/{id}/tasks with parentId
+// (an epic gets a Story, Task or Bug; anything else a Sub-task, as in legacy).
 export function ChildItems({ task, project, members, statuses, currentUserId, locked, onNotice }: ChildItemsProps) {
-  const { tasks, addTask, updateTask } = useProjectData()
-  const isEpic = taskTypes.find((t) => t.id === task.typeId)?.name === 'Epic'
+  const { tasks, addTask } = useProjectData()
+  const queryClient = useQueryClient()
+  const isEpic = task.typeId === TYPE_EPIC
   const [open, setOpen] = useState(true)
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
-  const [typeId, setTypeId] = useState(epicChildTypes.find((t) => t.name === 'Task')?.id ?? epicChildTypes[0].id)
+  const [typeId, setTypeId] = useState(TYPE_TASK)
   const [error, setError] = useState(false)
+  const [saving, setSaving] = useState(false)
 
-  const rows: ChildRow[] = isEpic
-    ? tasks.filter((t) => t.parent?.key === task.key).map((t) => ({ key: t.key, title: t.title, typeId: t.typeId, priority: t.priority, assigneeId: t.assigneeId, statusId: t.statusId }))
-    : task.subtasks.map((s) => ({
-        key: s.key,
-        title: s.title,
-        typeId: SUBTASK_TYPE.id,
-        priority: s.priority ?? task.priority,
-        assigneeId: s.assigneeId === undefined ? task.assigneeId : s.assigneeId,
-        statusId: s.statusId,
-      }))
+  const rows: ChildRow[] = tasks
+    .filter((t) => t.projectId === task.projectId && t.parent?.id === task.id)
+    .sort((a, b) => a.id - b.id)
+    .map((t) => ({ id: t.id, key: t.key, title: t.title, typeId: t.typeId, priority: t.priority, assigneeId: t.assigneeId, statusId: t.statusId }))
   const done = rows.filter((r) => r.statusId === DONE_STATUS_ID).length
 
   function cancel() {
@@ -62,34 +62,26 @@ export function ChildItems({ task, project, members, statuses, currentUserId, lo
     setError(false)
   }
 
-  function submit() {
+  async function submit() {
+    if (saving) return
     if (title.trim() === '') {
       setError(true)
       return
     }
-    if (isEpic) {
-      const numbers = tasks.map((t) => Number(new RegExp(`^${project.key}-(\\d+)$`).exec(t.key)?.[1] ?? 0))
-      addTask({
-        key: `${project.key}-${Math.max(0, ...numbers) + 1}`,
-        title: title.trim(),
-        typeId,
-        priority: 'Medium',
-        statusId: 1,
-        sprintId: null,
-        boardId: task.boardId,
-        assigneeId: currentUserId,
-        reviewerId: null,
-        reporterId: currentUserId,
-        labels: [],
-        parent: { key: task.key, title: task.title },
-        subtasks: [],
-        description: '',
-      })
-    } else {
-      const numbers = task.subtasks.map((s) => Number(/\.(\d+)$/.exec(s.key)?.[1] ?? 0))
-      const sub = { key: `${task.key}.${Math.max(0, ...numbers) + 1}`, title: title.trim(), statusId: 1, priority: task.priority, assigneeId: currentUserId }
-      updateTask(task.key, { subtasks: [...task.subtasks, sub] })
-    }
+    setSaving(true)
+    const ok = await addTask(project.id, {
+      title: title.trim(),
+      typeId: isEpic ? typeId : TYPE_SUBTASK,
+      statusId: TODO_STATUS_ID,
+      assigneeId: currentUserId || null,
+      reviewerId: null,
+      reporterId: currentUserId || null,
+      parentId: task.id,
+      sprintId: task.sprintId,
+    })
+    setSaving(false)
+    if (!ok) return
+    void queryClient.invalidateQueries({ queryKey: queryKeys.task(task.id) })
     onNotice(isEpic ? 'Work item added to the epic' : 'Sub-task added')
     cancel()
   }
@@ -97,7 +89,7 @@ export function ChildItems({ task, project, members, statuses, currentUserId, lo
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault()
-      submit()
+      void submit()
     } else if (e.key === 'Escape') {
       e.stopPropagation()
       cancel()
@@ -157,9 +149,9 @@ export function ChildItems({ task, project, members, statuses, currentUserId, lo
                       const status = statuses.find((s) => s.id === r.statusId)
                       const who = members.find((m) => m.id === r.assigneeId)
                       return (
-                        <tr key={r.key}>
+                        <tr key={r.id}>
                           <td>
-                            <Link to={paths.task(r.key)} className="td-work">
+                            <Link to={paths.task(r.key, project.id)} className="td-work">
                               <i className={cx('bi', type.icon)} style={{ color: type.color }} aria-hidden="true" />
                               <span className="bd-card__key">{r.key}</span>
                               <span className="td-work__title">{r.title}</span>
@@ -228,10 +220,10 @@ export function ChildItems({ task, project, members, statuses, currentUserId, lo
                 autoComplete="off"
                 autoFocus
               />
-              <button type="button" className="bd-quick__btn is-primary" onClick={submit}>
-                Add
+              <button type="button" className="bd-quick__btn is-primary" disabled={saving} onClick={() => void submit()}>
+                {saving ? 'Adding…' : 'Add'}
               </button>
-              <button type="button" className="bd-quick__btn" onClick={cancel}>
+              <button type="button" className="bd-quick__btn" disabled={saving} onClick={cancel}>
                 Cancel
               </button>
             </div>

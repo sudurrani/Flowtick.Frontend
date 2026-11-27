@@ -15,7 +15,7 @@ interface Props {
 }
 
 // Short confirmation before starting or completing a sprint. The legacy page did both with one
-// click and no message. TODO (Step 4): PUT flowtick/sprints/{id}/active and .../complete.
+// click and no message. Confirming saves through the shared store (PUT flowtick/sprints/{id}/active or .../complete).
 export function SprintActionModal({ kind, sprint, total, done, otherActive, onConfirm, onClose }: Props) {
   const starting = kind === 'start'
   const warn = starting && !!otherActive

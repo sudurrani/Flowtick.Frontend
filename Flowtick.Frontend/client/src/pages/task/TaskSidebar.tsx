@@ -7,7 +7,7 @@ import { cx } from '../../lib/format'
 import { formatHours, formatLongDate } from '../../lib/taskDates'
 import { paths } from '../../routes/paths'
 import type { BoardStatus, BoardTask, Priority, Sprint } from '../../types/board'
-import { priorities, priorityColors, taskTypes } from '../board/boardData'
+import { priorities, priorityColors, taskTypes, TYPE_EPIC } from '../../lib/taskMeta'
 
 interface TaskSidebarProps {
   task: BoardTask
@@ -112,9 +112,9 @@ export function TaskSidebar({ task, members, statuses, sprint, parentTask, locke
     )
   }
 
-  const parentType = taskTypes.find((t) => t.id === (parentTask?.typeId ?? 4))
+  const parentType = taskTypes.find((t) => t.id === (parentTask?.typeId ?? TYPE_EPIC))
   const parentLink = task.parent && (
-    <Link to={paths.task(task.parent.key)} className="td-parent">
+    <Link to={paths.task(task.parent.key, task.projectId)} className="td-parent">
       <i className={cx('bi', parentType?.icon)} style={{ color: parentType?.color }} aria-hidden="true" />
       <span className="bd-card__key">{task.parent.key}</span>
       <span className="td-parent__title">{task.parent.title}</span>
@@ -137,8 +137,8 @@ export function TaskSidebar({ task, members, statuses, sprint, parentTask, locke
 
       <div className="td-fields">
         <Field label="Assignee">{picker(assignee, task.assigneeId, 'Assignee', (id) => onPatch({ assigneeId: id }), locked)}</Field>
-        <Field label="Reviewer">{picker(reviewer, task.reviewerId, 'Reviewer', (id) => onPatch({ reviewerId: id }), locked || isSub)}</Field>
-        <Field label="Reporter">{picker(reporter, task.reporterId, 'Reporter', (id) => id !== null && onPatch({ reporterId: id }), locked || isSub)}</Field>
+        <Field label="Reviewer">{picker(reviewer, task.reviewerId, 'Reviewer', (id) => onPatch({ reviewerId: id }), locked)}</Field>
+        <Field label="Reporter">{picker(reporter, task.reporterId, 'Reporter', (id) => id !== null && onPatch({ reporterId: id }), locked)}</Field>
         <Field label="Priority">
           <SearchSelect
             className="td-prio"

@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { updateProfile, type Profile } from '../../api/user'
 import { useShell } from '../../components/shell/shellContext'
+import { ErrorPanel, LoadingPanel } from '../../components/ui/StatePanel'
+import { queryKeys, useProfile } from '../../hooks/queries'
+import { parseApiError } from '../../lib/apiError'
 import { AppToast } from '../../components/ui/AppToast'
 import { Avatar } from '../../components/ui/Avatar'
 import { Card } from '../../components/ui/Card'
@@ -12,15 +17,28 @@ const swatches = ['#0d9488', '#0f766e', '#0891b2', '#2563eb', '#6366f1', '#8b5cf
 const HEX = /^#[0-9a-f]{6}$/i
 const MAX_NAME = 100
 
-// TODO (Step 4): load with GET flowtick/user/profile and save with PUT flowtick/user/profile/{userId}
-// (body: fullName, colorCode; 204 on success). The user id comes from the JWT nameidentifier claim.
-// After saving, the sidebar and user menu must show the new name and colour too.
-const SAVED_COLOR = '#0d9488'
+const DEFAULT_COLOR = '#0d9488'
 
-// Replaces User/Profile. Design only: Save keeps the values on this page until it is reloaded.
+// Replaces User/Profile. GET flowtick/user/profile loads it; PUT flowtick/user/profile/{userId} { fullName, colorCode }
+// saves it (204). The profile query is shared with the shell, so the sidebar and user menu update after saving.
 export default function ProfilePage() {
+  const profile = useProfile()
+  if (!profile.isSuccess) {
+    return (
+      <div className="pf">
+        <h1 className="pf-heading">My profile</h1>
+        {profile.isError ? <ErrorPanel error={profile.error} onRetry={() => void profile.refetch()} /> : <LoadingPanel />}
+      </div>
+    )
+  }
+  return <ProfileForm profile={profile.data} />
+}
+
+function ProfileForm({ profile }: { profile: Profile }) {
   const { user } = useShell()
-  const [saved, setSaved] = useState({ fullName: user.name, colorCode: SAVED_COLOR })
+  const queryClient = useQueryClient()
+  const startColor = HEX.test(profile.colorCode) ? profile.colorCode : DEFAULT_COLOR
+  const [saved, setSaved] = useState({ fullName: profile.fullName, colorCode: startColor })
   const [fullName, setFullName] = useState(saved.fullName)
   const [colorCode, setColorCode] = useState(saved.colorCode)
   const [touched, setTouched] = useState(false)
@@ -31,13 +49,23 @@ export default function ProfilePage() {
   const dirty = trimmed !== saved.fullName || colorCode.toLowerCase() !== saved.colorCode.toLowerCase()
   const showError = touched && nameError !== null
 
+  const save = useMutation({
+    mutationFn: () => updateProfile(profile.id, { fullName: trimmed, colorCode }),
+    onSuccess: () => {
+      setSaved({ fullName: trimmed, colorCode })
+      setFullName(trimmed)
+      queryClient.setQueryData<Profile>(queryKeys.profile, (p) => (p ? { ...p, fullName: trimmed, colorCode } : p))
+      void queryClient.invalidateQueries({ queryKey: queryKeys.profile })
+      setToast('Profile saved')
+    },
+    onError: (err) => setToast(`Not saved: ${parseApiError(err).message}`),
+  })
+
   function submit(e: FormEvent) {
     e.preventDefault()
     setTouched(true)
-    if (nameError || !HEX.test(colorCode)) return
-    setSaved({ fullName: trimmed, colorCode })
-    setFullName(trimmed)
-    setToast('Profile saved')
+    if (nameError || !HEX.test(colorCode) || save.isPending) return
+    save.mutate()
   }
 
   function reset() {
@@ -55,7 +83,7 @@ export default function ProfilePage() {
           <Avatar name={trimmed || user.name} color={colorCode} size={56} />
           <div className="pf-who__text">
             <div className="pf-who__name">{trimmed || 'Your name'}</div>
-            <div className="pf-who__sub">{user.title}</div>
+            <div className="pf-who__sub">{profile.email}</div>
           </div>
         </div>
 
@@ -63,7 +91,7 @@ export default function ProfilePage() {
           <div className="pf-field">
             <label htmlFor="pf-email">Email</label>
             <div className="pf-locked">
-              <input id="pf-email" type="email" className="form-control" value={user.email} readOnly aria-describedby="pf-email-hint" />
+              <input id="pf-email" type="email" className="form-control" value={profile.email || user.email} readOnly aria-describedby="pf-email-hint" />
               <i className="bi bi-lock" aria-hidden="true" />
             </div>
             <p className="pf-hint" id="pf-email-hint">Your email is your sign-in and cannot be changed here.</p>
@@ -125,7 +153,7 @@ export default function ProfilePage() {
             <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!dirty} onClick={reset}>
               Reset
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || save.isPending}>
               <i className="bi bi-floppy" aria-hidden="true" /> Save changes
             </button>
           </div>

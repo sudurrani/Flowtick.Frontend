@@ -11,9 +11,10 @@ interface PasswordFieldProps {
   error?: string
   disabled?: boolean
   inputRef?: Ref<HTMLInputElement>
+  autoFocus?: boolean
 }
 
-export function PasswordField({ id, label, value, onChange, placeholder, autoComplete, error, disabled, inputRef }: PasswordFieldProps) {
+export function PasswordField({ id, label, value, onChange, placeholder, autoComplete, error, disabled, inputRef, autoFocus }: PasswordFieldProps) {
   const [show, setShow] = useState(false)
   return (
     <div className="auth-field">
@@ -22,6 +23,7 @@ export function PasswordField({ id, label, value, onChange, placeholder, autoCom
         <Form.Control
           ref={inputRef}
           id={id}
+          autoFocus={autoFocus}
           type={show ? 'text' : 'password'}
           value={value}
           placeholder={placeholder}

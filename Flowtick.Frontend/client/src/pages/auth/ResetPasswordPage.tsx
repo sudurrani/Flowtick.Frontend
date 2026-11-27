@@ -1,8 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useMutation } from '@tanstack/react-query'
+import { resetPassword } from '../../api/auth'
 import { AuthSplitLayout, type BrandFeature } from '../../components/auth/AuthSplitLayout'
 import { PasswordField } from '../../components/auth/PasswordField'
-import { cx } from '../../lib/format'
+import { PasswordStrength } from '../../components/auth/PasswordStrength'
+import { parseApiError } from '../../lib/apiError'
+import { isStrongPassword } from '../../lib/passwordRules'
 import { paths } from '../../routes/paths'
 import './password.css'
 
@@ -12,47 +16,45 @@ const features: BrandFeature[] = [
   { icon: 'eye-slash', title: 'Keep it private', text: 'Never share your password with anyone' },
 ]
 
-// The same four rules as the legacy page.
-const rules = [
-  { id: 'length', label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
-  { id: 'upper', label: 'One uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
-  { id: 'lower', label: 'One lowercase letter', test: (p: string) => /[a-z]/.test(p) },
-  { id: 'number', label: 'One number', test: (p: string) => /\d/.test(p) },
-]
-const strengthLabel = ['Weak', 'Weak', 'Weak', 'Medium', 'Strong']
-
-// Replaces Password/Reset. The email link carries ?email=<address>&code=<code> (same names as the
-// legacy link). Design only; `?state=` is for reviewing the other screens and goes in Step 4:
-//   expired  the link was already used or has expired (legacy: API 404/409, sent back to Forgot password)
-//   done     the password was changed
-// TODO (Step 4): PUT flowtick/auth/reset-password with { email, code, password } -> 204 = done,
-// 404 or 409 = expired. Remove ?state=.
+// Replaces Password/Reset. The email link carries ?email=<address>&code=<code> (same names as the legacy link;
+// the legacy address /Password/Reset is redirected here by the router).
+// PUT flowtick/auth/reset-password: 204 done; 404 or 409 the link is expired, already used or invalid.
 export default function ResetPasswordPage() {
   const [params] = useSearchParams()
   const email = params.get('email')
   const code = params.get('code')
-  const preview = params.get('state')
 
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [tried, setTried] = useState(false)
-  const [done, setDone] = useState(false)
 
-  const passed = rules.filter((r) => r.test(password)).length
-  const allPassed = passed === rules.length
+  const reset = useMutation({ mutationFn: () => resetPassword(email ?? '', code ?? '', password) })
+
+  const failure = reset.error ? parseApiError(reset.error) : null
+  const expired = failure?.status === 404 || failure?.status === 409
+  const serverPassword = failure && !expired ? (failure.fields.password ?? '') : ''
+  const banner = failure && !expired && !serverPassword ? failure.message : ''
+  const busy = reset.isPending
+
+  const allPassed = isStrongPassword(password)
   const mismatch = confirm !== '' && confirm !== password
   const confirmError = mismatch ? 'The passwords do not match' : tried && confirm === '' ? 'Confirm your new password' : ''
 
   function submit(e: FormEvent) {
     e.preventDefault()
     setTried(true)
-    if (!allPassed || confirm !== password) return
-    setDone(true)
+    if (!allPassed || confirm !== password || busy) return
+    reset.mutate()
+  }
+
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value)
+    if (reset.isError) reset.reset()
   }
 
   const brand = { brandTitle: 'Set a new password', brandText: 'Choose a strong password to keep your account and your projects safe.', features }
 
-  if (!email || !code || preview === 'expired') {
+  if (!email || !code || expired) {
     const missing = !email || !code
     return (
       <AuthSplitLayout {...brand}>
@@ -61,7 +63,11 @@ export default function ResetPasswordPage() {
             <i className={`bi ${missing ? 'bi-link-45deg' : 'bi-hourglass-bottom'}`} aria-hidden="true" />
           </div>
           <h1 className="auth-title">{missing ? 'This reset link is not valid' : 'This reset link has expired'}</h1>
-          <p className="auth-sub">{missing ? 'The link is incomplete or has been changed. Open it again from your email, or ask for a new one.' : 'Reset links work once and expire after 24 hours. Ask for a new one to continue.'}</p>
+          <p className="auth-sub">
+            {missing
+              ? 'The link is incomplete or has been changed. Open it again from your email, or ask for a new one.'
+              : 'Reset links work once and expire after a while. Ask for a new one to continue.'}
+          </p>
           <Link to={paths.forgotPassword} className="auth-btn pw-btn">
             Request a new link
           </Link>
@@ -70,7 +76,7 @@ export default function ResetPasswordPage() {
     )
   }
 
-  if (done || preview === 'done') {
+  if (reset.isSuccess) {
     return (
       <AuthSplitLayout {...brand}>
         <div className="pw-done">
@@ -79,7 +85,7 @@ export default function ResetPasswordPage() {
           </div>
           <h1 className="auth-title">Password updated</h1>
           <p className="auth-sub">You can now sign in with your new password.</p>
-          <Link to={paths.login} className="auth-btn pw-btn">
+          <Link to={paths.login} state={{ email }} className="auth-btn pw-btn">
             Go to sign in
           </Link>
         </div>
@@ -94,30 +100,47 @@ export default function ResetPasswordPage() {
         For <strong>{email}</strong>
       </p>
 
-      <form noValidate onSubmit={submit}>
-        <PasswordField id="rp-new" label="New password" value={password} onChange={setPassword} placeholder="Enter your new password" autoComplete="new-password" />
-        <PasswordField id="rp-confirm" label="Confirm password" value={confirm} onChange={setConfirm} placeholder="Confirm your new password" autoComplete="new-password" error={confirmError} />
-
-        <div className="pw-meter" aria-live="polite">
-          <div className="pw-meter__bar" aria-hidden="true">
-            <span className={cx('pw-meter__fill', `is-${passed}`)} />
-          </div>
-          <span className="pw-meter__label">{password === '' ? 'Strength' : strengthLabel[passed]}</span>
+      {banner && (
+        <div className="auth-alert is-error" role="alert">
+          <i className="bi bi-exclamation-circle" aria-hidden="true" />
+          <span>{banner}</span>
         </div>
+      )}
 
-        <ul className="pw-rules" aria-label="Password must contain">
-          {rules.map((r) => {
-            const ok = r.test(password)
-            return (
-              <li key={r.id} className={cx(ok && 'is-ok')}>
-                <i className={`bi ${ok ? 'bi-check-circle-fill' : 'bi-circle'}`} aria-hidden="true" /> {r.label}
-              </li>
-            )
-          })}
-        </ul>
+      <form noValidate onSubmit={submit} aria-busy={busy}>
+        <PasswordField
+          id="rp-new"
+          label="New password"
+          value={password}
+          onChange={edit(setPassword)}
+          placeholder="Enter your new password"
+          autoComplete="new-password"
+          error={serverPassword}
+          disabled={busy}
+          autoFocus
+        />
+        <PasswordField
+          id="rp-confirm"
+          label="Confirm password"
+          value={confirm}
+          onChange={edit(setConfirm)}
+          placeholder="Confirm your new password"
+          autoComplete="new-password"
+          error={confirmError}
+          disabled={busy}
+        />
 
-        <button className="auth-btn" type="submit" disabled={!allPassed || confirm !== password}>
-          Reset password
+        <PasswordStrength password={password} />
+
+        <button className="auth-btn" type="submit" disabled={!allPassed || confirm !== password || busy}>
+          {busy ? (
+            <>
+              <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+              Saving…
+            </>
+          ) : (
+            'Reset password'
+          )}
         </button>
       </form>
 

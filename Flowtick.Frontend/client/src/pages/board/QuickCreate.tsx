@@ -3,7 +3,7 @@ import { Dropdown } from 'react-bootstrap'
 import { Avatar } from '../../components/ui/Avatar'
 import { PersonPicker, type Person } from '../../components/ui/PersonPicker'
 import { cx } from '../../lib/format'
-import { creatableTypes, taskTypes } from './boardData'
+import { creatableTypes, taskTypes } from '../../lib/taskMeta'
 
 interface QuickCreateProps {
   members: ReadonlyArray<Person>

@@ -1,11 +1,17 @@
 import { Fragment, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { saveTimesheets, type TimesheetRow } from '../../api/timesheets'
 import { AppToast } from '../../components/ui/AppToast'
 import { Avatar } from '../../components/ui/Avatar'
 import { Card } from '../../components/ui/Card'
 import { FilterDropdown } from '../../components/ui/FilterDropdown'
 import { SegTabs } from '../../components/ui/SegTabs'
+import { ErrorPanel, LoadingPanel } from '../../components/ui/StatePanel'
+import { useToast } from '../../components/ui/toastContext'
+import { queryKeys, useTimesheets } from '../../hooks/queries'
+import { parseApiError } from '../../lib/apiError'
 import { cx } from '../../lib/format'
-import { sampleTimesheet, timesheetPeople, todayIso, WORKDAY_MINUTES, type TimesheetRow } from './timesheetData'
+import { todayIso } from '../../lib/taskDates'
 import { rangeTabs, resolveRange, type TimesheetRange } from './timesheetRange'
 import './timesheet.css'
 
@@ -17,15 +23,16 @@ function normalizeTime(text: string): string | null {
   return m ? `${m[1]}:${m[2]}:${m[3] ?? '00'}` : null
 }
 
-function toMinutes(time: string): number {
+const toMinutes = (time: string) => {
   const [h, m] = time.split(':').map(Number)
   return h * 60 + m
 }
 
+/** "08:12" (server) -> 492; 0 when it is not a duration. */
+const durationMinutes = (text: string) => (/^\d{1,3}:\d{2}$/.test(text) ? toMinutes(text) : 0)
+
 /** 492 -> "8:12". */
-function formatDuration(minutes: number): string {
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
-}
+const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
 function formatDate(iso: string): string {
@@ -34,93 +41,122 @@ function formatDate(iso: string): string {
 }
 
 interface Figures {
-  /** Minutes worked, short and extra (0 when not a worked day), used for the totals row. */
+  kind: 'worked' | 'absent' | 'off' | 'open' | 'preview'
+  /** Minutes worked, short and extra, for the totals row. */
   minutes: number
   shortMinutes: number
   extraMinutes: number
   hours: string
   shortHr: string
   extraHr: string
-  kind: 'worked' | 'absent' | 'off' | 'open'
 }
 
-// TODO (Step 4): the server calculates these; this keeps the sample live while Time-Out is edited.
-function figuresFor(row: TimesheetRow, timeOut: string): Figures {
+// The server works out Hours, Short and Extra. While a Time-Out is being edited, Hours is previewed from the two
+// times; Short and Extra follow the server's own rule, which is not known here, so they show "on save".
+function figuresFor(row: TimesheetRow, timeOut: string, edited: boolean): Figures {
   const none = { minutes: 0, shortMinutes: 0, extraMinutes: 0, shortHr: '', extraHr: '' }
   if (row.state === 'absent') return { ...none, hours: 'Absent', kind: 'absent' }
   if (row.state === 'off') return { ...none, hours: 'Off', kind: 'off' }
-  if (timeOut === '' || !TIME_PATTERN.test(timeOut)) return { ...none, hours: '', kind: 'open' }
-  const worked = Math.max(0, toMinutes(timeOut) - toMinutes(row.timeIn))
-  const diff = worked - WORKDAY_MINUTES
+  if (edited) {
+    const out = normalizeTime(timeOut)
+    if (!out || !row.timeIn) return { ...none, hours: '', kind: 'open' }
+    const worked = Math.max(0, toMinutes(out) - toMinutes(row.timeIn))
+    return { ...none, minutes: worked, hours: formatDuration(worked), kind: 'preview' }
+  }
+  if (!row.timeOut) return { ...none, hours: '', kind: 'open' }
   return {
-    minutes: worked,
-    shortMinutes: Math.max(0, -diff),
-    extraMinutes: Math.max(0, diff),
-    hours: formatDuration(worked),
-    shortHr: diff < 0 ? formatDuration(-diff) : '',
-    extraHr: diff > 0 ? formatDuration(diff) : '',
     kind: 'worked',
+    minutes: durationMinutes(row.hours),
+    shortMinutes: durationMinutes(row.shortHr),
+    extraMinutes: durationMinutes(row.extraHr),
+    hours: row.hours,
+    shortHr: row.shortHr,
+    extraHr: row.extraHr,
   }
 }
 
-// Replaces Timesheet/List. Design only: rows are sample data and Save keeps the edits in memory.
+// Replaces Timesheet/List. Rows come from GET ess/timesheets (this month, up to today); Time-Out is the only
+// editable field; Save posts only the edited rows (POST ess/timesheets) and reloads, so the server's figures show.
 export default function TimesheetPage() {
-  const [saved, setSaved] = useState<Record<number, string>>(() => Object.fromEntries(sampleTimesheet.map((r) => [r.id, r.timeOut])))
-  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  const query = useTimesheets()
+  const queryClient = useQueryClient()
+  const appToast = useToast()
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [people, setPeople] = useState<number[]>([])
   const [toast, setToast] = useState<string | null>(null)
   const [range, setRange] = useState<TimesheetRange>('today')
-  const today = todayIso()
+  const [saving, setSaving] = useState(false)
+  const [today] = useState(todayIso)
   const resolved = useMemo(() => resolveRange(range, today), [range, today])
 
-  const showFilter = timesheetPeople.length > 1
-  // Newest day first; people keep their order inside a day. Days after today have no data, so they are left out.
+  const all = useMemo(() => query.data ?? [], [query.data])
+  const everyone = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; color?: string }>()
+    for (const r of all) if (!map.has(r.userId)) map.set(r.userId, { id: r.userId, name: r.name, color: r.color })
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }, [all])
+  const showFilter = everyone.length > 1
+
+  // Newest day first; people in name order inside a day.
   const rows = useMemo(
     () =>
-      sampleTimesheet
+      all
         .filter((r) => r.date >= resolved.from && r.date <= resolved.to && (people.length === 0 || people.includes(r.userId)))
-        .sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)),
-    [people, resolved],
+        .sort((a, b) => (a.date === b.date ? a.name.localeCompare(b.name) : a.date < b.date ? 1 : -1)),
+    [all, people, resolved],
   )
   const grouped = range !== 'today'
 
-  const valueOf = (row: TimesheetRow) => drafts[row.id] ?? saved[row.id]
-  const changedIds = Object.keys(drafts)
-    .map(Number)
-    .filter((id) => drafts[id] !== saved[id])
-  const invalidIds = changedIds.filter((id) => drafts[id] !== '' && normalizeTime(drafts[id]) === null)
-  const canSave = changedIds.length > 0 && invalidIds.length === 0
+  const byKey = useMemo(() => new Map(all.map((r) => [r.key, r])), [all])
+  const isEdited = (row: TimesheetRow) => drafts[row.key] !== undefined && (normalizeTime(drafts[row.key]) ?? drafts[row.key].trim()) !== row.timeOut
+  const valueOf = (row: TimesheetRow) => drafts[row.key] ?? row.timeOut
+  const changed = Object.keys(drafts)
+    .map((k) => byKey.get(k))
+    .filter((r): r is TimesheetRow => !!r && isEdited(r))
+  const invalid = changed.filter((r) => drafts[r.key].trim() !== '' && normalizeTime(drafts[r.key]) === null)
+  const canSave = changed.length > 0 && invalid.length === 0 && !saving
 
   // Footer totals only make sense for one person.
   const totals = useMemo(() => {
     if (people.length !== 1) return null
     return rows.reduce(
       (t, r) => {
-        const f = figuresFor(r, drafts[r.id] ?? saved[r.id])
-        return { minutes: t.minutes + f.minutes, short: t.short + f.shortMinutes, extra: t.extra + f.extraMinutes }
+        const edited = drafts[r.key] !== undefined && (normalizeTime(drafts[r.key]) ?? drafts[r.key].trim()) !== r.timeOut
+        const f = figuresFor(r, drafts[r.key] ?? r.timeOut, edited)
+        return { minutes: t.minutes + f.minutes, short: t.short + f.shortMinutes, extra: t.extra + f.extraMinutes, pending: t.pending || edited }
       },
-      { minutes: 0, short: 0, extra: 0 },
+      { minutes: 0, short: 0, extra: 0, pending: false },
     )
-  }, [people, rows, drafts, saved])
+  }, [people, rows, drafts])
 
-  function edit(id: number, value: string) {
-    setDrafts((d) => ({ ...d, [id]: value }))
+  function edit(key: string, value: string) {
+    setDrafts((d) => ({ ...d, [key]: value }))
   }
 
-  function tidy(id: number) {
-    const value = drafts[id]
+  function tidy(key: string) {
+    const value = drafts[key]
     if (value === undefined) return
     const normal = normalizeTime(value)
-    if (normal) edit(id, normal)
+    if (normal) edit(key, normal)
   }
 
-  function save() {
-    const next = { ...saved }
-    for (const id of changedIds) next[id] = normalizeTime(drafts[id]) ?? ''
-    setSaved(next)
-    setDrafts({})
-    setToast(`Timesheet saved (${changedIds.length} ${changedIds.length === 1 ? 'change' : 'changes'})`)
+  async function save() {
+    if (!canSave) return
+    setSaving(true)
+    try {
+      await saveTimesheets(changed.map((row) => ({ row, timeOut: normalizeTime(drafts[row.key]) ?? '' })))
+      setDrafts({})
+      setToast(`Timesheet saved (${changed.length} ${changed.length === 1 ? 'change' : 'changes'})`)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.timesheets })
+    } catch (err) {
+      appToast.error(`The timesheet was not saved: ${parseApiError(err).message}`)
+    } finally {
+      setSaving(false)
+    }
   }
+
+  if (query.isPending && query.fetchStatus !== 'idle') return <LoadingPanel label="Loading timesheet…" />
+  if (query.isError) return <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
 
   return (
     <div className="ts">
@@ -136,19 +172,20 @@ export default function TimesheetPage() {
               label="People"
               icon="bi-people"
               searchable
-              options={timesheetPeople.map((p) => ({ id: p.id, label: p.name, person: { name: p.name, color: p.color } }))}
+              options={everyone.map((p) => ({ id: p.id, label: p.name, person: { name: p.name, color: p.color } }))}
               selected={people}
               onChange={setPeople}
             />
           )}
-          {changedIds.length > 0 && (
-            <button type="button" className="ts-bar__discard" onClick={() => setDrafts({})}>
+          {changed.length > 0 && (
+            <button type="button" className="ts-bar__discard" disabled={saving} onClick={() => setDrafts({})}>
               Discard
             </button>
           )}
-          <button type="button" className="btn btn-primary btn-sm ts-bar__save" disabled={!canSave} onClick={save}>
-            <i className="bi bi-floppy" aria-hidden="true" />
-            Save{changedIds.length > 0 && <span className="ts-bar__badge">{changedIds.length}</span>}
+          <button type="button" className="btn btn-primary btn-sm ts-bar__save" disabled={!canSave} onClick={() => void save()}>
+            <i className={saving ? 'spinner-border spinner-border-sm' : 'bi bi-floppy'} aria-hidden="true" />
+            {saving ? 'Saving…' : 'Save'}
+            {!saving && changed.length > 0 && <span className="ts-bar__badge">{changed.length}</span>}
           </button>
         </div>
       </div>
@@ -175,64 +212,71 @@ export default function TimesheetPage() {
             <tbody>
               {rows.map((row, index) => {
                 const value = valueOf(row)
-                const invalid = value !== '' && !TIME_PATTERN.test(value)
-                const changed = drafts[row.id] !== undefined && drafts[row.id] !== saved[row.id]
-                const f = figuresFor(row, value)
-                const editable = row.state === 'present'
+                const edited = isEdited(row)
+                const bad = value.trim() !== '' && normalizeTime(value) === null
+                const f = figuresFor(row, value, edited)
+                // Time-Out can be set once the person has clocked in.
+                const editable = row.state === 'present' && !!row.timeIn
                 const firstOfDay = grouped && (index === 0 || rows[index - 1].date !== row.date)
                 return (
-                  <Fragment key={row.id}>
+                  <Fragment key={row.key}>
                     {firstOfDay && <DayHeader date={row.date} today={today} rows={rows.filter((r) => r.date === row.date)} />}
-                  <tr className={cx(changed && 'is-changed')}>
-                    <td>
-                      <span className="ts-person">
-                        <Avatar name={row.name} color={row.color} size={20} />
-                        {row.name}
-                      </span>
-                    </td>
-                    <td className="ts-date">
-                      {formatDate(row.date)}
-                      {row.date === today && <span className="ts-today">Today</span>}
-                    </td>
-                    <td className="ts-mono">{row.timeIn || <span className="ts-dash">–</span>}</td>
-                    <td>
-                      {editable ? (
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          className={cx('ts-input', invalid && 'is-invalid')}
-                          value={value}
-                          placeholder="hh:mm:ss"
-                          maxLength={8}
-                          autoComplete="off"
-                          aria-label={`Time-Out for ${row.name} on ${formatDate(row.date)}`}
-                          aria-invalid={invalid}
-                          onChange={(e) => edit(row.id, e.target.value)}
-                          onBlur={() => tidy(row.id)}
-                        />
-                      ) : (
-                        <span className="ts-dash">–</span>
-                      )}
-                    </td>
-                    <td className={cx('ts-num', 'ts-hours', f.kind === 'absent' && 'is-absent', f.kind === 'off' && 'is-off')}>
-                      {f.hours || <span className="ts-dash">{f.kind === 'open' && row.timeIn ? 'In progress' : '–'}</span>}
-                    </td>
-                    <td className="ts-num ts-short">{f.shortHr || <span className="ts-dash">–</span>}</td>
-                    <td className="ts-num ts-extra">{f.extraHr || <span className="ts-dash">–</span>}</td>
-                  </tr>
+                    <tr className={cx(edited && 'is-changed')}>
+                      <td>
+                        <span className="ts-person">
+                          <Avatar name={row.name} color={row.color} size={20} />
+                          {row.name}
+                        </span>
+                      </td>
+                      <td className="ts-date">
+                        {formatDate(row.date)}
+                        {row.date === today && <span className="ts-today">Today</span>}
+                      </td>
+                      <td className="ts-mono">{row.timeIn || <span className="ts-dash">–</span>}</td>
+                      <td>
+                        {editable ? (
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            className={cx('ts-input', bad && 'is-invalid')}
+                            value={value}
+                            placeholder="hh:mm:ss"
+                            maxLength={8}
+                            autoComplete="off"
+                            disabled={saving}
+                            aria-label={`Time-Out for ${row.name} on ${formatDate(row.date)}`}
+                            aria-invalid={bad}
+                            onChange={(e) => edit(row.key, e.target.value)}
+                            onBlur={() => tidy(row.key)}
+                          />
+                        ) : (
+                          <span className="ts-dash">–</span>
+                        )}
+                      </td>
+                      <td className={cx('ts-num', 'ts-hours', f.kind === 'absent' && 'is-absent', f.kind === 'off' && 'is-off')}>
+                        {f.hours || <span className="ts-dash">{f.kind === 'open' && row.timeIn ? 'In progress' : '–'}</span>}
+                      </td>
+                      <td className="ts-num ts-short">{f.kind === 'preview' ? <span className="ts-dash">on save</span> : f.shortHr || <span className="ts-dash">–</span>}</td>
+                      <td className="ts-num ts-extra">{f.kind === 'preview' ? <span className="ts-dash">on save</span> : f.extraHr || <span className="ts-dash">–</span>}</td>
+                    </tr>
                   </Fragment>
                 )
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="ts-empty">No timesheet entries for this period.</td>
+                  <td colSpan={7} className="ts-empty">
+                    No timesheet entries for this period.
+                  </td>
                 </tr>
               )}
             </tbody>
             {totals && rows.length > 0 && (
               <tfoot>
                 <tr>
-                  <td colSpan={4}>Total for {timesheetPeople.find((p) => p.id === people[0])?.name}</td>
+                  <td colSpan={4}>
+                    Total for {everyone.find((p) => p.id === people[0])?.name}
+                    {totals.pending && <span className="ts-dash"> (edited rows count once saved)</span>}
+                  </td>
                   <td className="ts-num">{formatDuration(totals.minutes)}</td>
                   <td className="ts-num ts-short">{totals.short ? formatDuration(totals.short) : '–'}</td>
                   <td className="ts-num ts-extra">{totals.extra ? formatDuration(totals.extra) : '–'}</td>
@@ -241,9 +285,9 @@ export default function TimesheetPage() {
             )}
           </table>
         </div>
-        {invalidIds.length > 0 && (
+        {invalid.length > 0 && (
           <p className="ts-error" role="alert">
-            <i className="bi bi-exclamation-circle" aria-hidden="true" /> {invalidIds.length === 1 ? 'One Time-Out is' : `${invalidIds.length} Time-Outs are`} not a valid 24-hour time (hh:mm or hh:mm:ss).
+            <i className="bi bi-exclamation-circle" aria-hidden="true" /> {invalid.length === 1 ? 'One Time-Out is' : `${invalid.length} Time-Outs are`} not a valid 24-hour time (hh:mm or hh:mm:ss).
           </p>
         )}
       </Card>
@@ -255,7 +299,7 @@ export default function TimesheetPage() {
 
 // A thin date row above each day when more than one day is shown.
 function DayHeader({ date, today, rows }: { date: string; today: string; rows: TimesheetRow[] }) {
-  const present = rows.filter((r) => r.state === 'present' && r.timeIn).length
+  const present = rows.filter((r) => r.state === 'present').length
   const absent = rows.filter((r) => r.state === 'absent').length
   const off = rows.filter((r) => r.state === 'off').length
   return (
@@ -264,7 +308,8 @@ function DayHeader({ date, today, rows }: { date: string; today: string; rows: T
         <span className="ts-day__date">{formatDate(date)}</span>
         {date === today && <span className="ts-today">Today</span>}
         <span className="ts-day__count">
-          {present} present{absent > 0 && ` · ${absent} absent`}{off > 0 && ` · ${off} off`}
+          {present} present{absent > 0 && ` · ${absent} absent`}
+          {off > 0 && ` · ${off} off`}
         </span>
       </th>
     </tr>

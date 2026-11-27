@@ -1,40 +1,23 @@
 import { Dropdown } from 'react-bootstrap'
-import { cx } from '../../lib/format'
-import { mockNotifications } from '../../lib/mockShell'
 
-// TODO (Step 4): load notifications from the API; "Mark all as read" needs an endpoint.
+// The bell stays where people expect it (the legacy header had one), but the gateway has no notifications endpoint,
+// so the menu says so instead of showing sample alerts. When an endpoint exists: list, unread dot, "Mark all as read".
 export function NotificationsMenu() {
-  const unread = mockNotifications.filter((n) => n.unread).length
-
   return (
     <Dropdown>
-      <Dropdown.Toggle
-        as="button"
-        type="button"
-        bsPrefix="ft-iconbtn"
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-      >
+      <Dropdown.Toggle as="button" type="button" bsPrefix="ft-iconbtn" aria-label="Notifications">
         <i className="bi bi-bell" aria-hidden="true" />
-        {unread > 0 && <span className="ft-iconbtn__dot" aria-hidden="true" />}
       </Dropdown.Toggle>
 
       <Dropdown.Menu popperConfig={{ strategy: 'fixed' }} className="ft-notif">
         <div className="ft-notif__head">
           <strong>Notifications</strong>
-          <span className="text-secondary">{unread} unread</span>
+          <span className="ft-soon">Soon</span>
         </div>
-        <ul className="ft-notif__list">
-          {mockNotifications.map((n) => (
-            <li key={n.id} className={cx('ft-notif__item', n.unread && 'is-unread')}>
-              <span className="ft-notif__marker" aria-hidden="true" />
-              <div className="min-w-0">
-                <div className="ft-notif__title">{n.title}</div>
-                <div className="ft-notif__detail">{n.detail}</div>
-                <div className="ft-notif__time">{n.time}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="ft-notif__empty">
+          <i className="bi bi-bell-slash" aria-hidden="true" />
+          <p>Notifications are not available yet. Changes to your tasks show in each task&apos;s Activity.</p>
+        </div>
       </Dropdown.Menu>
     </Dropdown>
   )

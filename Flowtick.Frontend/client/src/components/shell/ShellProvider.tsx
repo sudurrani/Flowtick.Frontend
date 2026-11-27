@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { mockProjects, mockUser } from '../../lib/mockShell'
+import { useMyProjects, useProfile } from '../../hooks/queries'
+import type { CurrentUser } from '../../types/user'
+import { useSession } from '../auth/sessionContext'
 import { ShellContext, type ModalState, type ShellContextValue } from './shellContext'
 
 const COLLAPSED_KEY = 'flowtick.sidebar.collapsed'
@@ -25,6 +27,27 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [modal, setModal] = useState<ModalState | null>(null)
 
+  // The signed-in person: the profile once loaded, the token's claims until then.
+  const session = useSession()
+  const profile = useProfile()
+  const user = useMemo<CurrentUser>(() => {
+    const p = profile.data
+    const s = session.user
+    return {
+      id: p?.id || s?.id || 0,
+      name: p?.fullName || s?.name || 'Signed out',
+      email: p?.email || s?.email || '',
+      title: '',
+      colorCode: p?.colorCode || undefined,
+    }
+  }, [profile.data, session.user])
+
+  const projectsQuery = useMyProjects()
+  const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data])
+  const projectsStatus: ShellContextValue['projectsStatus'] = projectsQuery.isError ? 'error' : projectsQuery.isPending && projectsQuery.fetchStatus !== 'idle' ? 'loading' : 'ready'
+  const refetchProjects = projectsQuery.refetch
+  const reloadProjects = useCallback(() => void refetchProjects(), [refetchProjects])
+
   const toggleCollapsed = useCallback(() => {
     const next = !collapsed
     setCollapsed(next)
@@ -37,9 +60,10 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       setModal(next)
     }
     return {
-      // TODO (Step 4): load the user and projects from the API instead of mock data.
-      user: mockUser,
-      projects: mockProjects,
+      user,
+      projects,
+      projectsStatus,
+      reloadProjects,
       collapsed,
       toggleCollapsed,
       mobileOpen,
@@ -52,7 +76,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       openCreateSprint: (project) => open({ type: 'sprint', project }),
       closeModal: () => setModal(null),
     }
-  }, [collapsed, toggleCollapsed, mobileOpen, modal])
+  }, [user, projects, projectsStatus, reloadProjects, collapsed, toggleCollapsed, mobileOpen, modal])
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
 }

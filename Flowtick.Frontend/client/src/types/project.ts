@@ -36,11 +36,16 @@ export interface Project {
 }
 
 export interface ProjectMember {
+  /** The user's id (GET flowtick/project/{id}/members returns userId). */
   id: number
   name: string
   email: string
   role: RoleName
+  /** Role id on the gateway (project/roles). */
+  roleId?: number
   colorCode: string
+  /** Invited but not joined yet (status "Pending"). */
+  pending?: boolean
 }
 
 export interface ProjectRole {

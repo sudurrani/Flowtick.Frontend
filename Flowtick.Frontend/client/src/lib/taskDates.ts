@@ -1,6 +1,6 @@
 import type { BoardTask, Sprint } from '../types/board'
 
-/** The status that counts a task as finished (same as DONE_STATUS_ID in boardData). */
+/** The status that counts a task as finished (same as DONE_STATUS_ID in lib/taskMeta). */
 const DONE = 4
 
 const pad = (v: number) => String(v).padStart(2, '0')

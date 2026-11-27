@@ -11,7 +11,11 @@ export type ModalState =
 
 export interface ShellContextValue {
   user: CurrentUser
+  /** The signed-in person's projects (GET flowtick/projects/me). Empty while loading or signed out. */
   projects: Project[]
+  projectsStatus: 'loading' | 'error' | 'ready'
+  /** Loads the project list again (after creating, editing or deleting a project, a board or a member). */
+  reloadProjects: () => void
 
   collapsed: boolean
   toggleCollapsed: () => void

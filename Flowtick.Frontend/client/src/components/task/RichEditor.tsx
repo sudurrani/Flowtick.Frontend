@@ -23,6 +23,11 @@ export interface RichEditorProps {
   autoFocus?: boolean
   /** Accessible name of the editing area. */
   label: string
+  /**
+   * Uploads an image and resolves to its address. Without it (or when it gives no address) the image is embedded
+   * in the HTML as data, as before.
+   */
+  onUploadImage?: (file: File) => Promise<string>
 }
 
 const toDataUrl = (file: File) =>
@@ -119,9 +124,8 @@ function Toolbar({ editor, onPickImage, onLink }: { editor: Editor | null; onPic
 
 // Rich-text editor (TipTap, MIT licence) for the task description and comments. Images can be pasted
 // (a screenshot or a copied image), dropped in or picked from the toolbar; they show in the text
-// at once. TODO (Step 4): upload each image to flowtick/task/{id}/attachments in `insertImages`
-// and use the returned URL as `src`, instead of embedding the data in the HTML.
-export default function RichEditor({ value, onChange, placeholder = 'Write something…', compact, autoFocus, label }: RichEditorProps) {
+// at once. With `onUploadImage` (task page) each image is uploaded to the task's attachments and linked by address.
+export default function RichEditor({ value, onChange, placeholder = 'Write something…', compact, autoFocus, label, onUploadImage }: RichEditorProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
@@ -134,7 +138,9 @@ export default function RichEditor({ value, onChange, placeholder = 'Write somet
         continue
       }
       try {
-        const src = await toDataUrl(file)
+        if (onUploadImage) setNotice(`Uploading "${file.name || 'image'}"…`)
+        const uploaded = onUploadImage ? await onUploadImage(file).catch(() => '') : ''
+        const src = uploaded || (await toDataUrl(file))
         const node = view.state.schema.nodes.image.create({ src, alt: file.name || 'Pasted image' })
         const tr = view.state.tr
         if (pos === undefined) tr.replaceSelectionWith(node)
