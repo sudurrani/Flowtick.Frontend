@@ -32,9 +32,26 @@ interface RawSprint {
   endDate?: string | null
   status?: { id: number; description?: string } | null
 }
-interface RawBacklog {
-  sprints?: Array<{ id: number; tasks?: Array<{ id: number }> | null }> | null
+/** GET project/{id}/backlog, as returned. Only the fields this client reads are typed. */
+export interface RawBacklog {
+  sprints?: Array<RawSprint & { taskStatusCount?: { all?: number; done?: number } | null; tasks?: Array<{ id: number }> | null }> | null
   backlog?: Array<{ id: number }> | null
+}
+
+/**
+ * The single caller of GET project/{id}/backlog. The Dashboard (sprint progress) and the Board (which sprint each
+ * task is in) share its result through one cache entry (backlogQuery in hooks/queries.ts), so it is fetched once.
+ */
+export async function getBacklog(projectId: number): Promise<RawBacklog> {
+  const res = await apiGet<RawBacklog | null>(`flowtick/project/${projectId}/backlog`)
+  return res ?? {}
+}
+
+/** Task id -> sprint id, from which sprint list each task is in. Tasks in the backlog list have no sprint. */
+function sprintOfTasks(backlog: RawBacklog): Map<number, number> {
+  const sprintOf = new Map<number, number>()
+  for (const s of backlog.sprints ?? []) for (const t of s.tasks ?? []) sprintOf.set(t.id, s.id)
+  return sprintOf
 }
 
 const SPRINT_STATES: SprintState[] = ['Active', 'Planned', 'Completed']
@@ -77,17 +94,17 @@ export interface ProjectWork {
 /**
  * Loads a project's tasks (GET project/{id}/sprint/0/tasks/kanban: every task with status, type, people, parent and
  * children) and, for projects with a Scrum board, its sprints (GET project/{id}/sprints) and which sprint each task
- * is in (GET project/{id}/backlog). Sub-tasks are kept as tasks too, so the task page can open them.
+ * is in (GET project/{id}/backlog, through `loadBacklog` so a cached copy is reused). Sub-tasks are kept as tasks
+ * too, so the task page can open them.
  */
-export async function getProjectWork(projectId: number, hasScrum: boolean): Promise<ProjectWork> {
+export async function getProjectWork(projectId: number, hasScrum: boolean, loadBacklog: () => Promise<RawBacklog>): Promise<ProjectWork> {
   const [list, sprints, backlog] = await Promise.all([
     apiGet<RawListTask[]>(`flowtick/project/${projectId}/sprint/0/tasks/kanban`),
     hasScrum ? apiGet<RawSprint[]>(`flowtick/project/${projectId}/sprints`) : Promise.resolve([] as RawSprint[]),
-    hasScrum ? apiGet<RawBacklog>(`flowtick/project/${projectId}/backlog`) : Promise.resolve({} as RawBacklog),
+    hasScrum ? loadBacklog() : Promise.resolve({} as RawBacklog),
   ])
 
-  const sprintOf = new Map<number, number>()
-  for (const s of backlog?.sprints ?? []) for (const t of s.tasks ?? []) sprintOf.set(t.id, s.id)
+  const sprintOf = sprintOfTasks(backlog)
 
   const raw = Array.isArray(list) ? list : []
   const codeById = new Map(raw.map((t) => [t.id, t.code]))
@@ -135,10 +152,9 @@ export interface SprintSummary {
   done: number
 }
 
-/** A project's sprints with their task counts (GET project/{id}/backlog: sprints[].taskStatusCount { all, done }). */
-export async function getSprintSummaries(projectId: number): Promise<SprintSummary[]> {
-  const res = await apiGet<{ sprints?: Array<RawSprint & { taskStatusCount?: { all?: number; done?: number } | null }> | null }>(`flowtick/project/${projectId}/backlog`)
-  return (res?.sprints ?? []).map((s) => ({
+/** A project's sprints with their task counts (backlog sprints[].taskStatusCount { all, done }). */
+export function toSprintSummaries(backlog: RawBacklog): SprintSummary[] {
+  return (backlog.sprints ?? []).map((s) => ({
     id: s.id,
     name: s.name,
     status: toSprintState(s.status),

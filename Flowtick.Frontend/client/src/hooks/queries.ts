@@ -3,6 +3,7 @@ import { getMyTasks } from '../api/myTasks'
 import { getMyProjects, getProjectDetails, getProjectMembers, getProjectRoles } from '../api/projects'
 import { getAttachments, getTaskDetail } from '../api/taskDetail'
 import { getTimesheets } from '../api/timesheets'
+import { getBacklog } from '../api/work'
 import { getProfile } from '../api/user'
 import { useSession } from '../components/auth/sessionContext'
 
@@ -14,6 +15,8 @@ export const queryKeys = {
   roles: ['project-roles'] as const,
   project: (id: number) => ['project', id] as const,
   members: (id: number) => ['project', id, 'members'] as const,
+  /** Raw GET project/{id}/backlog, shared by the Dashboard (sprint progress) and the Board (task -> sprint). */
+  backlog: (id: number) => ['project', id, 'backlog'] as const,
   timesheets: ['me', 'timesheets'] as const,
   task: (id: number) => ['task', id] as const,
   attachments: (id: number) => ['task', id, 'attachments'] as const,
@@ -24,6 +27,16 @@ function useSignedIn(): boolean {
   const { user, expired } = useSession()
   return !!user && !expired
 }
+
+/**
+ * One definition of the backlog query, used with useQueries (Dashboard) and queryClient.fetchQuery (Board's
+ * getProjectWork), so both read and fill the same cache entry and the call is made once per 30 s.
+ */
+export const backlogQuery = (projectId: number) => ({
+  queryKey: queryKeys.backlog(projectId),
+  queryFn: () => getBacklog(projectId),
+  staleTime: 30_000,
+})
 
 export function useMyTasks() {
   const enabled = useSignedIn()

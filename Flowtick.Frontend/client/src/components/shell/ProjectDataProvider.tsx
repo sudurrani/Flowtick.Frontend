@@ -17,7 +17,7 @@ import {
   startSprint,
   type ProjectWork,
 } from '../../api/work'
-import { queryKeys } from '../../hooks/queries'
+import { backlogQuery, queryKeys } from '../../hooks/queries'
 import { parseApiError } from '../../lib/apiError'
 import type { BoardTask, SprintState, SubTask } from '../../types/board'
 import { useToast } from '../ui/toastContext'
@@ -40,7 +40,8 @@ export function ProjectDataProvider({ children }: { children: ReactNode }) {
   const results = useQueries({
     queries: loaded.map((id) => ({
       queryKey: workKey(id),
-      queryFn: () => getProjectWork(id, hasScrum(id)),
+      // fetchQuery reuses the Dashboard's cached backlog when fresh, or joins a request already in flight.
+      queryFn: () => getProjectWork(id, hasScrum(id), () => queryClient.fetchQuery(backlogQuery(id))),
       staleTime: 30_000,
     })),
   })
@@ -56,6 +57,8 @@ export function ProjectDataProvider({ children }: { children: ReactNode }) {
   const load = useCallback((id: number) => setLoaded((prev) => (prev.includes(id) ? prev : [...prev, id])), [])
   const reload = useCallback(
     (id: number) => {
+      // Backlog first: the work refetch below reads it through fetchQuery, which must see it as stale.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.backlog(id) })
       void queryClient.invalidateQueries({ queryKey: workKey(id) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.myTasks })
     },
@@ -89,12 +92,14 @@ export function ProjectDataProvider({ children }: { children: ReactNode }) {
     async (projectId: number, prev: ProjectWork | undefined, run: () => Promise<unknown>, what: string) => {
       try {
         await run()
-        void queryClient.invalidateQueries({ queryKey: queryKeys.myTasks })
       } catch (err) {
         if (prev) queryClient.setQueryData(workKey(projectId), prev)
-        // Lists that showed the change early (My Tasks, Dashboard) are reloaded too.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.myTasks })
         toast.error(`${what} was not saved: ${parseApiError(err).message}`)
+      } finally {
+        // Lists that may show the change (My Tasks, Dashboard) are reloaded. The backlog (sprint progress) is only
+        // marked stale, not refetched now: the Board keeps its own optimistic copy; the next reader fetches fresh.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.myTasks })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.backlog(projectId), refetchType: 'none' })
       }
     },
     [queryClient, toast],

@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import type { MyTask } from '../../api/myTasks'
-import { getSprintSummaries, type SprintSummary } from '../../api/work'
+import { toSprintSummaries, type SprintSummary } from '../../api/work'
 import { useShell } from '../../components/shell/shellContext'
-import { useMyTasks } from '../../hooks/queries'
+import { backlogQuery, useMyTasks } from '../../hooks/queries'
 import { DONE_STATUS_ID, IN_PROGRESS_STATUS_ID, REVIEW_STATUS_ID, TODO_STATUS_ID } from '../../lib/taskMeta'
 import { paths } from '../../routes/paths'
 import type { Project } from '../../types/project'
@@ -64,7 +64,8 @@ export function useActiveSprints(): { sprints: ActiveSprint[]; loading: boolean;
   const { projects } = useShell()
   const scrumProjects = useMemo(() => projects.filter((p) => p.boards.some((b) => b.type === 'scrum')), [projects])
   const results = useQueries({
-    queries: scrumProjects.map((p) => ({ queryKey: ['project', p.id, 'sprint-summaries'] as const, queryFn: () => getSprintSummaries(p.id), staleTime: 60_000 })),
+    // Same cache entry the Board reads (backlogQuery), so opening a Scrum board next does not call /backlog again.
+    queries: scrumProjects.map((p) => ({ ...backlogQuery(p.id), select: toSprintSummaries })),
   })
   const sprints = results.flatMap((r, i) => (r.data ?? []).filter((s) => s.status === 'Active').map((s) => ({ ...s, project: scrumProjects[i] })))
   return { sprints, loading: results.some((r) => r.isPending), failed: results.some((r) => r.isError) }
